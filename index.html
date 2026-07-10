@@ -1,0 +1,2161 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Гномий универсальный конструктор графиков и диаграмм с импортом данных из Excel и CSV." />
+  <title>Гномий конструктор графиков</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+
+  <style>
+    :root{
+      --bg:#f7f8fc;
+      --panel:#ffffff;
+      --panel-soft:#fafbff;
+      --text:#171a2b;
+      --muted:#73788c;
+      --line:#e5e7f0;
+      --line-strong:#cfd3e3;
+      --accent:#635bff;
+      --accent-soft:#efefff;
+      --accent-dark:#4d46e5;
+      --danger:#ec4899;
+      --success:#10b981;
+      --shadow:0 18px 48px rgba(71,64,160,.11);
+      --radius:18px;
+      --radius-sm:12px;
+    }
+
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    html,body{min-height:100%}
+
+    body{
+      margin:0;
+      font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+      color:var(--text);
+      background:
+        radial-gradient(circle at 0 0,rgba(99,91,255,.07),transparent 28%),
+        radial-gradient(circle at 100% 0,rgba(255,127,80,.055),transparent 24%),
+        var(--bg);
+    }
+
+    button,input,select,textarea{font:inherit}
+    button{cursor:pointer}
+
+    .app-header{
+      position:sticky;
+      top:0;
+      z-index:50;
+      background:rgba(255,255,255,.9);
+      border-bottom:1px solid rgba(203,213,221,.8);
+      backdrop-filter:blur(16px);
+    }
+
+    .header-inner{
+      max-width:1580px;
+      margin:0 auto;
+      padding:13px 22px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:18px;
+    }
+
+    .brand{
+      display:flex;
+      align-items:center;
+      gap:11px;
+      min-width:0;
+    }
+
+    .brand-mark{
+      width:40px;
+      height:40px;
+      border-radius:13px;
+      display:grid;
+      place-items:center;
+      background:linear-gradient(135deg,#635bff,#ff7f50);
+      color:#fff;
+      box-shadow:0 9px 24px rgba(99,91,255,.24);
+      flex:0 0 auto;
+    }
+
+    .brand-mark svg{width:23px;height:23px}
+    .brand h1{
+      margin:0;
+      font-size:18px;
+      line-height:1.1;
+      letter-spacing:-.025em;
+    }
+
+    .header-actions{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+
+    .btn{
+      border:1px solid var(--line);
+      background:#fff;
+      color:#334155;
+      border-radius:10px;
+      padding:9px 12px;
+      font-size:12px;
+      font-weight:800;
+      transition:.18s;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap:7px;
+      text-decoration:none;
+      white-space:nowrap;
+    }
+
+    .btn:hover{
+      transform:translateY(-1px);
+      border-color:var(--line-strong);
+      box-shadow:0 7px 18px rgba(22,34,48,.08);
+    }
+
+    .btn.primary{
+      color:#fff;
+      background:var(--accent);
+      border-color:var(--accent);
+      box-shadow:0 8px 20px rgba(99,91,255,.18);
+    }
+
+    .btn.primary:hover{background:var(--accent-dark)}
+    .btn.danger{color:var(--danger)}
+    .btn.small{padding:7px 9px;font-size:11px}
+    .file-input{display:none}
+
+    .workspace{
+      max-width:1580px;
+      margin:0 auto;
+      padding:22px;
+    }
+
+    .step-card{
+      background:var(--panel);
+      border:1px solid var(--line);
+      border-radius:var(--radius);
+      box-shadow:0 7px 26px rgba(22,34,48,.045);
+    }
+
+    .step-head{
+      display:flex;
+      align-items:center;
+      gap:11px;
+      padding:17px 18px 13px;
+    }
+
+    .step-number{
+      width:28px;
+      height:28px;
+      border-radius:9px;
+      display:grid;
+      place-items:center;
+      background:var(--accent-soft);
+      color:var(--accent);
+      font-size:12px;
+      font-weight:950;
+      flex:0 0 auto;
+    }
+
+    .step-head h2{
+      margin:0;
+      font-size:16px;
+      letter-spacing:-.015em;
+    }
+
+    .step-head p{
+      margin:3px 0 0;
+      color:var(--muted);
+      font-size:11px;
+    }
+
+    .type-section{padding-bottom:17px}
+
+    .chart-type-grid{
+      display:grid;
+      grid-template-columns:repeat(10,minmax(96px,1fr));
+      gap:9px;
+      padding:0 18px;
+    }
+
+    .chart-type{
+      border:1px solid var(--line);
+      border-radius:13px;
+      background:#fff;
+      padding:10px 8px 9px;
+      color:#536273;
+      min-height:101px;
+      transition:.18s;
+      position:relative;
+      overflow:hidden;
+    }
+
+    .chart-type:hover{
+      transform:translateY(-2px);
+      border-color:#b9c7d4;
+      box-shadow:0 9px 22px rgba(22,34,48,.08);
+    }
+
+    .chart-type.active{
+      border-color:var(--accent);
+      background:var(--accent-soft);
+      color:var(--accent-dark);
+      box-shadow:0 0 0 2px rgba(99,91,255,.12);
+    }
+
+    .chart-type.active::after{
+      content:"✓";
+      position:absolute;
+      right:7px;
+      top:6px;
+      width:18px;
+      height:18px;
+      border-radius:50%;
+      display:grid;
+      place-items:center;
+      color:#fff;
+      background:var(--accent);
+      font-size:10px;
+      font-weight:950;
+    }
+
+    .chart-type svg{
+      width:100%;
+      height:54px;
+      display:block;
+      color:currentColor;
+    }
+
+    .chart-type span{
+      display:block;
+      margin-top:5px;
+      font-size:10px;
+      line-height:1.2;
+      font-weight:900;
+      text-align:center;
+    }
+
+    .editor-layout{
+      display:grid;
+      grid-template-columns:minmax(390px,510px) minmax(0,1fr);
+      gap:15px;
+      margin-top:15px;
+      align-items:start;
+    }
+
+    .editor-column{
+      display:grid;
+      gap:15px;
+      min-width:0;
+    }
+
+    .card-body{
+      border-top:1px solid #edf1f4;
+      padding:15px 17px 17px;
+    }
+
+    .tabs{
+      display:flex;
+      gap:6px;
+      padding:5px;
+      border-radius:11px;
+      background:#eef2f5;
+      width:max-content;
+      max-width:100%;
+      margin-bottom:13px;
+    }
+
+    .tab{
+      border:0;
+      border-radius:8px;
+      padding:8px 11px;
+      background:transparent;
+      color:#657383;
+      font-size:11px;
+      font-weight:900;
+    }
+
+    .tab.active{
+      color:var(--text);
+      background:#fff;
+      box-shadow:0 4px 11px rgba(22,34,48,.08);
+    }
+
+    .tab-panel{display:none}
+    .tab-panel.active{display:block}
+
+    .field{margin-bottom:11px}
+    .field:last-child{margin-bottom:0}
+
+    .field label{
+      display:block;
+      margin-bottom:6px;
+      color:#536273;
+      font-size:10px;
+      font-weight:900;
+      letter-spacing:.035em;
+    }
+
+    .field input,.field select,.field textarea{
+      width:100%;
+      border:1px solid var(--line);
+      border-radius:10px;
+      padding:9px 10px;
+      color:var(--text);
+      background:#fff;
+      outline:none;
+      transition:.18s;
+    }
+
+    .field input:focus,.field select:focus,.field textarea:focus{
+      border-color:rgba(99,91,255,.65);
+      box-shadow:0 0 0 3px rgba(99,91,255,.10);
+    }
+
+    .field textarea{
+      min-height:148px;
+      resize:vertical;
+      font-family:"SFMono-Regular",Consolas,monospace;
+      font-size:11px;
+      line-height:1.45;
+    }
+
+    .grid-2{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:9px;
+    }
+
+    .grid-3{
+      display:grid;
+      grid-template-columns:repeat(3,1fr);
+      gap:9px;
+    }
+
+    .check-grid{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:8px;
+      margin-top:4px;
+    }
+
+    .check{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      min-height:36px;
+      border:1px solid var(--line);
+      border-radius:10px;
+      padding:8px 9px;
+      color:#536273;
+      font-size:11px;
+      font-weight:700;
+      background:#fff;
+    }
+
+    .check input{accent-color:var(--accent)}
+
+    .actions-row{
+      display:flex;
+      gap:7px;
+      flex-wrap:wrap;
+      align-items:center;
+    }
+
+    .table-wrap{
+      overflow:auto;
+      max-height:390px;
+      border:1px solid var(--line);
+      border-radius:11px;
+    }
+
+    table{
+      width:100%;
+      min-width:570px;
+      border-collapse:separate;
+      border-spacing:0;
+    }
+
+    th,td{
+      border-right:1px solid #edf1f4;
+      border-bottom:1px solid #edf1f4;
+      background:#fff;
+      padding:0;
+    }
+
+    th{
+      position:sticky;
+      top:0;
+      z-index:3;
+      padding:9px;
+      background:#f7f9fb;
+      color:#5f6d7b;
+      font-size:10px;
+      text-align:left;
+      font-weight:900;
+    }
+
+    th:last-child,td:last-child{border-right:0}
+    tr:last-child td{border-bottom:0}
+
+    td input{
+      width:100%;
+      min-width:92px;
+      border:0;
+      outline:0;
+      padding:9px;
+      background:transparent;
+      font-size:11px;
+    }
+
+    td input:focus{
+      background:#f1f7ff;
+      box-shadow:inset 0 0 0 2px rgba(99,91,255,.16);
+    }
+
+    .row-action-cell{width:42px;text-align:center}
+    .row-remove{
+      border:0;
+      background:transparent;
+      color:#a1acb8;
+      font-size:17px;
+      padding:4px 8px;
+    }
+    .row-remove:hover{color:var(--danger)}
+
+    .data-toolbar{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:8px;
+      flex-wrap:wrap;
+      margin-bottom:10px;
+    }
+
+    .data-note{
+      color:var(--muted);
+      font-size:10px;
+      line-height:1.4;
+    }
+
+    .series-list{
+      display:grid;
+      gap:8px;
+    }
+
+    .series-item{
+      display:grid;
+      grid-template-columns:34px minmax(0,1fr) 86px 34px 34px;
+      gap:7px;
+      align-items:center;
+    }
+
+    .series-item input[type=color]{
+      width:34px;
+      height:34px;
+      padding:2px;
+      border-radius:9px;
+      border:1px solid var(--line);
+      background:#fff;
+    }
+
+    .series-item input[type=text],.series-item select{
+      width:100%;
+      min-width:0;
+      border:1px solid var(--line);
+      border-radius:9px;
+      padding:8px;
+      font-size:11px;
+      background:#fff;
+    }
+
+    .icon-btn{
+      width:34px;
+      height:34px;
+      display:grid;
+      place-items:center;
+      border:1px solid var(--line);
+      border-radius:9px;
+      background:#fff;
+      color:#6b7787;
+      font-size:13px;
+      font-weight:900;
+    }
+
+    .icon-btn:hover{border-color:var(--line-strong)}
+    .icon-btn.off{opacity:.4}
+    .icon-btn.remove:hover{color:var(--danger);border-color:#efc4cb}
+
+    .preview-column{
+      position:sticky;
+      top:82px;
+      min-width:0;
+    }
+
+    .preview-card{
+      background:#fff;
+      border:1px solid var(--line);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      overflow:hidden;
+    }
+
+    .preview-toolbar{
+      padding:11px 13px;
+      border-bottom:1px solid #edf1f4;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      flex-wrap:wrap;
+      background:#fbfcfd;
+    }
+
+    .preview-title{
+      font-size:11px;
+      color:#5f6d7b;
+      font-weight:900;
+    }
+
+    .preview-size{
+      color:var(--muted);
+      font-size:10px;
+    }
+
+    .canvas-stage{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      min-height:520px;
+      padding:20px;
+      background:
+        linear-gradient(45deg,#f1f3f5 25%,transparent 25%),
+        linear-gradient(-45deg,#f1f3f5 25%,transparent 25%),
+        linear-gradient(45deg,transparent 75%,#f1f3f5 75%),
+        linear-gradient(-45deg,transparent 75%,#f1f3f5 75%);
+      background-size:20px 20px;
+      background-position:0 0,0 10px,10px -10px,-10px 0;
+      overflow:auto;
+    }
+
+    .canvas-shell{
+      position:relative;
+      width:100%;
+      max-width:980px;
+      min-height:360px;
+      background:#fff;
+      box-shadow:0 8px 28px rgba(22,34,48,.12);
+      border-radius:5px;
+      overflow:hidden;
+    }
+
+    #mainChart{
+      width:100%!important;
+      height:100%!important;
+    }
+
+    .empty-state{
+      position:absolute;
+      inset:0;
+      display:none;
+      place-items:center;
+      text-align:center;
+      padding:30px;
+      color:var(--muted);
+      background:rgba(255,255,255,.86);
+      z-index:3;
+    }
+
+    .empty-state strong{
+      display:block;
+      color:var(--text);
+      font-size:15px;
+      margin-bottom:5px;
+    }
+
+    .help-box{
+      margin-top:10px;
+      padding:10px 11px;
+      border-radius:10px;
+      border:1px solid #dbe8f7;
+      background:#f3f8ff;
+      color:#536273;
+      font-size:10px;
+      line-height:1.45;
+    }
+
+    .pie-source{display:none}
+    .pie-source.visible{display:block}
+
+    .toast{
+      position:fixed;
+      right:22px;
+      bottom:22px;
+      z-index:100;
+      padding:12px 15px;
+      border-radius:12px;
+      color:#fff;
+      background:#171a2b;
+      box-shadow:0 14px 36px rgba(0,0,0,.2);
+      font-size:11px;
+      font-weight:900;
+      opacity:0;
+      transform:translateY(12px);
+      pointer-events:none;
+      transition:.2s;
+    }
+
+    .toast.show{opacity:1;transform:translateY(0)}
+
+    @media(max-width:1320px){
+      .chart-type-grid{grid-template-columns:repeat(5,minmax(105px,1fr))}
+    }
+
+    @media(max-width:1080px){
+      .editor-layout{grid-template-columns:1fr}
+      .preview-column{position:relative;top:auto}
+      .canvas-stage{min-height:470px}
+    }
+
+    @media(max-width:720px){
+      .header-inner,.workspace{padding-left:13px;padding-right:13px}
+      .header-inner{align-items:flex-start}
+      .header-actions{justify-content:flex-start}
+      .chart-type-grid{grid-template-columns:repeat(2,minmax(105px,1fr));padding:0 13px}
+      .step-head{padding-left:13px;padding-right:13px}
+      .grid-2,.grid-3,.check-grid{grid-template-columns:1fr}
+      .series-item{grid-template-columns:34px minmax(0,1fr) 34px 34px}
+      .series-item select{grid-column:2/5}
+      .canvas-stage{padding:9px;min-height:390px}
+    }
+
+    @media(max-width:470px){
+      .brand h1{font-size:15px}
+      .brand-mark{width:36px;height:36px}
+      .btn{padding:8px 9px;font-size:10px}
+      .chart-type-grid{grid-template-columns:repeat(2,1fr)}
+    }
+  
+    /* Обновлённая компоновка и защита от наложения предпросмотра */
+    .app-header{
+      background:rgba(252,254,252,.92);
+      border-bottom-color:rgba(197,210,203,.85);
+      box-shadow:0 5px 22px rgba(26,52,43,.045);
+    }
+
+    .brand-mark{
+      background:linear-gradient(145deg,#635bff 0%,#4d46e5 58%,#ff7f50 100%);
+      color:#fff;
+      font-size:20px;
+      font-weight:950;
+      letter-spacing:-.06em;
+      box-shadow:0 10px 24px rgba(99,91,255,.22);
+    }
+
+    .brand h1{
+      font-size:19px;
+      letter-spacing:-.035em;
+    }
+
+    .step-card,
+    .preview-card{
+      min-width:0;
+      width:100%;
+      border-color:#e4e6f1;
+      box-shadow:0 10px 30px rgba(26,52,43,.055);
+    }
+
+    .step-card:hover{
+      border-color:#d7daea;
+    }
+
+    .step-number{
+      border:1px solid rgba(99,91,255,.12);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.7);
+    }
+
+    .chart-type{
+      background:linear-gradient(180deg,#ffffff 0%,#fbfdfc 100%);
+    }
+
+    .chart-type.active{
+      background:linear-gradient(180deg,#effaf6 0%,#e7f5f0 100%);
+      box-shadow:0 0 0 2px rgba(99,91,255,.11),0 8px 22px rgba(99,91,255,.08);
+    }
+
+    .btn.primary{
+      background:linear-gradient(135deg,#635bff,#4d46e5);
+      border-color:#635bff;
+      box-shadow:0 9px 22px rgba(99,91,255,.2);
+    }
+
+    .editor-layout{
+      grid-template-columns:minmax(360px,480px) minmax(0,1fr);
+      gap:18px;
+      width:100%;
+      max-width:100%;
+      overflow:visible;
+    }
+
+    .editor-column,
+    .preview-column{
+      min-width:0;
+      width:100%;
+      max-width:100%;
+    }
+
+    .preview-column{
+      position:relative;
+      top:auto;
+      align-self:start;
+      z-index:1;
+    }
+
+    .preview-card,
+    .preview-toolbar,
+    .canvas-stage,
+    .canvas-shell{
+      min-width:0;
+      width:100%;
+      max-width:100%;
+    }
+
+    .preview-toolbar{
+      background:linear-gradient(180deg,#ffffff,#f8fbf9);
+    }
+
+    .canvas-stage{
+      overflow:auto;
+      min-height:500px;
+      background-color:#f1f3f9;
+      background-image:
+        linear-gradient(45deg,rgba(255,255,255,.72) 25%,transparent 25%),
+        linear-gradient(-45deg,rgba(255,255,255,.72) 25%,transparent 25%),
+        linear-gradient(45deg,transparent 75%,rgba(255,255,255,.72) 75%),
+        linear-gradient(-45deg,transparent 75%,rgba(255,255,255,.72) 75%);
+    }
+
+    .canvas-shell{
+      min-height:0;
+      overflow:hidden;
+      box-shadow:0 12px 34px rgba(26,52,43,.14);
+    }
+
+    #mainChart{
+      display:block;
+      max-width:100%!important;
+      max-height:100%!important;
+    }
+
+    .table-wrap,
+    .card-body{
+      min-width:0;
+      max-width:100%;
+    }
+
+    @media(max-width:1220px){
+      .editor-layout{
+        grid-template-columns:1fr;
+      }
+
+      .preview-column{
+        position:relative;
+        top:auto;
+      }
+
+      .canvas-stage{
+        min-height:450px;
+      }
+    }
+
+    @media(max-width:720px){
+      .brand h1{
+        font-size:16px;
+      }
+
+      .canvas-stage{
+        min-height:360px;
+      }
+    }
+
+  
+    /* Более яркий минималистичный стиль */
+    body{
+      background:
+        radial-gradient(circle at 8% 0%,rgba(99,91,255,.12),transparent 25%),
+        radial-gradient(circle at 92% 8%,rgba(255,127,80,.13),transparent 22%),
+        radial-gradient(circle at 80% 85%,rgba(24,191,167,.10),transparent 24%),
+        #f7f8fc;
+    }
+
+    .app-header{
+      background:rgba(255,255,255,.82);
+      border-bottom:1px solid rgba(229,231,240,.9);
+      box-shadow:0 8px 24px rgba(71,64,160,.06);
+    }
+
+    .brand-mark{
+      background:linear-gradient(145deg,#635bff 0%,#8b5cf6 55%,#ff7f50 100%);
+      box-shadow:0 12px 30px rgba(99,91,255,.28);
+      border-radius:14px;
+    }
+
+    .brand h1{
+      font-size:20px;
+      font-weight:900;
+      color:#171a2b;
+    }
+
+    .step-card,
+    .preview-card{
+      border:1px solid rgba(229,231,240,.96);
+      background:rgba(255,255,255,.94);
+      box-shadow:0 18px 48px rgba(71,64,160,.08);
+      backdrop-filter:blur(10px);
+    }
+
+    .step-number{
+      color:#635bff;
+      background:linear-gradient(180deg,#f4f1ff,#ececff);
+      border:1px solid rgba(99,91,255,.13);
+    }
+
+    .step-head h2{
+      color:#171a2b;
+      font-weight:900;
+    }
+
+    .chart-type{
+      border:1px solid #e8e9f3;
+      background:linear-gradient(180deg,#ffffff 0%,#fbfbfe 100%);
+      color:#73788c;
+      box-shadow:0 7px 18px rgba(71,64,160,.03);
+    }
+
+    .chart-type:hover{
+      border-color:#cfd3e3;
+      box-shadow:0 12px 26px rgba(71,64,160,.10);
+    }
+
+    .chart-type.active{
+      color:#4d46e5;
+      background:
+        linear-gradient(180deg,rgba(255,255,255,.98),rgba(239,239,255,.98)),
+        #efefff;
+      border-color:#635bff;
+      box-shadow:0 0 0 3px rgba(99,91,255,.10),0 12px 28px rgba(99,91,255,.12);
+    }
+
+    .chart-type.active::after{
+      background:linear-gradient(135deg,#635bff,#8b5cf6);
+      box-shadow:0 5px 12px rgba(99,91,255,.24);
+    }
+
+    .btn{
+      border:1px solid #e3e5ef;
+      background:#ffffff;
+      color:#4b5063;
+      box-shadow:0 4px 12px rgba(71,64,160,.03);
+    }
+
+    .btn:hover{
+      border-color:#cfd3e3;
+      box-shadow:0 8px 20px rgba(71,64,160,.09);
+    }
+
+    .btn.primary{
+      background:linear-gradient(135deg,#635bff,#7c5cff);
+      border-color:#635bff;
+      box-shadow:0 10px 24px rgba(99,91,255,.24);
+    }
+
+    .btn.primary:hover{
+      background:linear-gradient(135deg,#564fe8,#6f50ed);
+    }
+
+    .tabs{
+      background:#f0f1f7;
+    }
+
+    .tab.active{
+      color:#4d46e5;
+      box-shadow:0 6px 16px rgba(71,64,160,.10);
+    }
+
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus{
+      border-color:rgba(99,91,255,.65);
+      box-shadow:0 0 0 4px rgba(99,91,255,.10);
+    }
+
+    .check input{
+      accent-color:#635bff;
+    }
+
+    .canvas-stage{
+      background-color:#f2f3f8;
+      background-image:
+        linear-gradient(45deg,rgba(255,255,255,.86) 25%,transparent 25%),
+        linear-gradient(-45deg,rgba(255,255,255,.86) 25%,transparent 25%),
+        linear-gradient(45deg,transparent 75%,rgba(255,255,255,.86) 75%),
+        linear-gradient(-45deg,transparent 75%,rgba(255,255,255,.86) 75%);
+    }
+
+    .canvas-shell{
+      box-shadow:0 18px 46px rgba(71,64,160,.16);
+      border-radius:12px;
+    }
+
+    .preview-toolbar{
+      background:linear-gradient(180deg,#ffffff,#faf9ff);
+    }
+
+    .help-box{
+      border-color:#dedcff;
+      background:linear-gradient(180deg,#f8f7ff,#f2f2ff);
+      color:#62677a;
+    }
+
+    .toast{
+      background:linear-gradient(135deg,#171a2b,#3b335f);
+    }
+
+  
+    .value-label-check{
+      color:#4d46e5;
+      border-color:#d9d7ff;
+      background:linear-gradient(180deg,#faf9ff,#f0efff);
+      font-weight:900;
+    }
+
+    .value-label-check input{
+      accent-color:#635bff;
+    }
+
+  </style>
+</head>
+
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">Г</div>
+        <h1>Гномий конструктор графиков</h1>
+      </div>
+
+      <div class="header-actions">
+        <button class="btn" id="newProject">Новый график</button>
+        <button class="btn" id="resetDefault">Данные по умолчанию</button>
+        <button class="btn" id="saveProject">Сохранить проект</button>
+        <label class="btn" for="projectInput">Открыть проект</label>
+        <input class="file-input" id="projectInput" type="file" accept=".json,application/json" />
+        <button class="btn primary" id="downloadPng">Скачать PNG</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="step-card type-section">
+      <div class="step-head">
+        <div class="step-number">1</div>
+        <div>
+          <h2>Выберите вид графика</h2>
+          <p>Тип можно менять в любой момент — данные сохранятся.</p>
+        </div>
+      </div>
+
+      <div class="chart-type-grid" id="chartTypeGrid">
+        <button class="chart-type active" data-type="column">
+          <svg viewBox="0 0 100 54" fill="none">
+            <path d="M8 47H94" stroke="currentColor" stroke-opacity=".28"/>
+            <rect x="14" y="26" width="12" height="21" rx="2" fill="currentColor" opacity=".45"/>
+            <rect x="31" y="13" width="12" height="34" rx="2" fill="currentColor" opacity=".8"/>
+            <rect x="48" y="21" width="12" height="26" rx="2" fill="currentColor" opacity=".55"/>
+            <rect x="65" y="7" width="12" height="40" rx="2" fill="currentColor"/>
+            <rect x="82" y="30" width="12" height="17" rx="2" fill="currentColor" opacity=".4"/>
+          </svg>
+          <span>Колонны</span>
+        </button>
+
+        <button class="chart-type" data-type="bar">
+          <svg viewBox="0 0 100 54" fill="none">
+            <path d="M12 5V49" stroke="currentColor" stroke-opacity=".28"/>
+            <rect x="12" y="8" width="55" height="7" rx="2" fill="currentColor" opacity=".55"/>
+            <rect x="12" y="19" width="79" height="7" rx="2" fill="currentColor"/>
+            <rect x="12" y="30" width="43" height="7" rx="2" fill="currentColor" opacity=".42"/>
+            <rect x="12" y="41" width="66" height="7" rx="2" fill="currentColor" opacity=".75"/>
+          </svg>
+          <span>Полосы</span>
+        </button>
+
+        <button class="chart-type" data-type="line">
+          <svg viewBox="0 0 100 54" fill="none">
+            <path d="M7 45L24 29L40 35L58 14L75 22L93 7" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="24" cy="29" r="3" fill="#fff" stroke="currentColor" stroke-width="2"/>
+            <circle cx="58" cy="14" r="3" fill="#fff" stroke="currentColor" stroke-width="2"/>
+            <circle cx="93" cy="7" r="3" fill="#fff" stroke="currentColor" stroke-width="2"/>
+          </svg>
+          <span>Линии</span>
+        </button>
+
+        <button class="chart-type" data-type="area">
+          <svg viewBox="0 0 100 54" fill="none">
+            <path d="M7 45L24 29L40 35L58 14L75 22L93 7V49H7V45Z" fill="currentColor" opacity=".22"/>
+            <path d="M7 45L24 29L40 35L58 14L75 22L93 7" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Области</span>
+        </button>
+
+        <button class="chart-type" data-type="step">
+          <svg viewBox="0 0 100 54" fill="none">
+            <path d="M7 43H26V30H47V20H68V9H93V49H7V43Z" fill="currentColor" opacity=".21"/>
+            <path d="M7 43H26V30H47V20H68V9H93" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+          </svg>
+          <span>Шаговые области</span>
+        </button>
+
+        <button class="chart-type" data-type="stackedBar">
+          <svg viewBox="0 0 100 54" fill="none">
+            <rect x="13" y="29" width="14" height="18" rx="2" fill="currentColor" opacity=".35"/>
+            <rect x="13" y="18" width="14" height="11" rx="2" fill="currentColor" opacity=".7"/>
+            <rect x="13" y="8" width="14" height="10" rx="2" fill="currentColor"/>
+            <rect x="36" y="34" width="14" height="13" rx="2" fill="currentColor" opacity=".35"/>
+            <rect x="36" y="17" width="14" height="17" rx="2" fill="currentColor" opacity=".7"/>
+            <rect x="36" y="11" width="14" height="6" rx="2" fill="currentColor"/>
+            <rect x="59" y="25" width="14" height="22" rx="2" fill="currentColor" opacity=".35"/>
+            <rect x="59" y="12" width="14" height="13" rx="2" fill="currentColor" opacity=".7"/>
+            <rect x="59" y="5" width="14" height="7" rx="2" fill="currentColor"/>
+          </svg>
+          <span>Стеки</span>
+        </button>
+
+        <button class="chart-type" data-type="stackedArea">
+          <svg viewBox="0 0 100 54" fill="none">
+            <path d="M7 43L25 34L42 39L59 28L76 33L93 21V49H7V43Z" fill="currentColor" opacity=".25"/>
+            <path d="M7 32L25 19L42 27L59 11L76 17L93 6V21L76 33L59 28L42 39L25 34L7 43V32Z" fill="currentColor" opacity=".58"/>
+            <path d="M7 32L25 19L42 27L59 11L76 17L93 6" stroke="currentColor" stroke-width="2.6"/>
+          </svg>
+          <span>Стек областей</span>
+        </button>
+
+        <button class="chart-type" data-type="pie">
+          <svg viewBox="0 0 100 54" fill="none">
+            <path d="M49 27V5A22 22 0 1 1 29.3 17.2L49 27Z" fill="currentColor" opacity=".48"/>
+            <path d="M49 27V5A22 22 0 0 1 69.9 20.2L49 27Z" fill="currentColor"/>
+            <path d="M49 27L69.9 20.2A22 22 0 0 1 62.2 44.6L49 27Z" fill="currentColor" opacity=".75"/>
+          </svg>
+          <span>Пирог</span>
+        </button>
+
+        <button class="chart-type" data-type="doughnut">
+          <svg viewBox="0 0 100 54" fill="none">
+            <circle cx="50" cy="27" r="21" stroke="currentColor" stroke-width="11" opacity=".35"/>
+            <path d="M50 6A21 21 0 0 1 70.1 20.9" stroke="currentColor" stroke-width="11"/>
+            <path d="M70.1 20.9A21 21 0 0 1 61.7 44.4" stroke="currentColor" stroke-width="11" opacity=".72"/>
+          </svg>
+          <span>Пончик</span>
+        </button>
+
+        <button class="chart-type" data-type="mixed">
+          <svg viewBox="0 0 100 54" fill="none">
+            <rect x="12" y="29" width="12" height="18" rx="2" fill="currentColor" opacity=".36"/>
+            <rect x="31" y="20" width="12" height="27" rx="2" fill="currentColor" opacity=".36"/>
+            <rect x="50" y="34" width="12" height="13" rx="2" fill="currentColor" opacity=".36"/>
+            <rect x="69" y="14" width="12" height="33" rx="2" fill="currentColor" opacity=".36"/>
+            <path d="M8 35L27 17L46 26L65 9L88 19" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Комбинированный</span>
+        </button>
+      </div>
+    </section>
+
+    <div class="editor-layout">
+      <div class="editor-column">
+        <section class="step-card">
+          <div class="step-head">
+            <div class="step-number">2</div>
+            <div>
+              <h2>Добавьте данные</h2>
+              <p>Редактируйте таблицу или вставьте диапазон из Excel.</p>
+            </div>
+          </div>
+
+          <div class="card-body">
+            <div class="tabs">
+              <button class="tab active" data-data-tab="table">Таблица</button>
+              <button class="tab" data-data-tab="paste">Вставка из Excel</button>
+              <button class="tab" data-data-tab="series">Ряды</button>
+            </div>
+
+            <div class="tab-panel active" id="dataTabTable">
+              <div class="data-toolbar">
+                <div class="actions-row">
+                  <button class="btn small" id="addRow">+ Строка</button>
+                  <button class="btn small" id="addSeries">+ Столбец</button>
+                  <button class="btn small danger" id="clearData">Очистить</button>
+                </div>
+                <div class="actions-row">
+                  <label class="btn small" for="csvInput">Импорт CSV</label>
+                  <input class="file-input" id="csvInput" type="file" accept=".csv,text/csv" />
+                  <button class="btn small" id="exportCsv">Экспорт CSV</button>
+                </div>
+              </div>
+
+              <div class="table-wrap">
+                <table id="dataTable"></table>
+              </div>
+            </div>
+
+            <div class="tab-panel" id="dataTabPaste">
+              <div class="field">
+                <label for="pasteArea">ТАБЛИЦА ИЗ EXCEL ИЛИ GOOGLE SHEETS</label>
+                <textarea id="pasteArea" placeholder="Период	2024	2025	2026
+Январь	32	38	29
+Февраль	36	41	35"></textarea>
+              </div>
+              <div class="actions-row">
+                <button class="btn primary" id="applyPaste">Применить данные</button>
+                <button class="btn" id="copyTemplate">Скопировать шаблон</button>
+              </div>
+              <div class="help-box">
+                Первая строка используется как названия рядов, а первый столбец — как подписи категорий. Таблицу можно вставлять целиком.
+              </div>
+            </div>
+
+            <div class="tab-panel" id="dataTabSeries">
+              <div id="seriesList" class="series-list"></div>
+              <div class="actions-row" style="margin-top:10px">
+                <button class="btn small" id="addSeries2">+ Добавить ряд</button>
+              </div>
+              <div class="help-box">
+                В комбинированном графике для каждого ряда можно отдельно выбрать линию или колонны. Значок глаза скрывает ряд без удаления данных.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="step-card">
+          <div class="step-head">
+            <div class="step-number">3</div>
+            <div>
+              <h2>Настройте оформление</h2>
+              <p>Заголовки, подписи, легенда, цвета и размер PNG.</p>
+            </div>
+          </div>
+
+          <div class="card-body">
+            <div class="field">
+              <label for="chartTitle">ЗАГОЛОВОК</label>
+              <input id="chartTitle" value="Активность пользователей" />
+            </div>
+
+            <div class="field">
+              <label for="chartSubtitle">ПОДЗАГОЛОВОК</label>
+              <input id="chartSubtitle" value="Пример данных по неделям" />
+            </div>
+
+            <div class="grid-3">
+              <div class="field">
+                <label for="unit">ЕДИНИЦА</label>
+                <input id="unit" value="сеансов" placeholder="₽, %, шт." />
+              </div>
+              <div class="field">
+                <label for="decimals">ЗНАКОВ</label>
+                <select id="decimals">
+                  <option value="0">0</option>
+                  <option value="1" selected>1</option>
+                  <option value="2">2</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="legendPosition">ЛЕГЕНДА</label>
+                <select id="legendPosition">
+                  <option value="top" selected>Сверху</option>
+                  <option value="bottom">Снизу</option>
+                  <option value="left">Слева</option>
+                  <option value="right">Справа</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="pie-source" id="pieSourceWrap">
+              <div class="field">
+                <label for="pieSource">РЯД ДЛЯ СЕКТОРОВ</label>
+                <select id="pieSource"></select>
+              </div>
+            </div>
+
+            <div class="check-grid">
+              <label class="check"><input id="showLegend" type="checkbox" checked /> Показывать легенду</label>
+              <label class="check value-label-check"><input id="showLabels" type="checkbox" checked /> Подписи значений</label>
+              <label class="check"><input id="showGrid" type="checkbox" checked /> Показывать сетку</label>
+              <label class="check"><input id="beginAtZero" type="checkbox" /> Шкала от нуля</label>
+              <label class="check"><input id="smoothLines" type="checkbox" checked /> Плавные линии</label>
+              <label class="check"><input id="compactNumbers" type="checkbox" /> Сокращать числа</label>
+            </div>
+
+            <div class="grid-3" style="margin-top:11px">
+              <div class="field">
+                <label for="backgroundColor">ФОН</label>
+                <input id="backgroundColor" type="color" value="#ffffff" />
+              </div>
+              <div class="field">
+                <label for="exportWidth">ШИРИНА PNG</label>
+                <input id="exportWidth" type="number" min="400" max="4000" step="50" value="1400" />
+              </div>
+              <div class="field">
+                <label for="exportHeight">ВЫСОТА PNG</label>
+                <input id="exportHeight" type="number" min="300" max="3000" step="50" value="800" />
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="preview-column">
+        <section class="preview-card">
+          <div class="preview-toolbar">
+            <div>
+              <div class="preview-title">Предпросмотр</div>
+              <div class="preview-size" id="previewSizeText">1400 × 800 px</div>
+            </div>
+            <button class="btn primary" id="downloadPng2">Скачать PNG</button>
+          </div>
+
+          <div class="canvas-stage">
+            <div class="canvas-shell" id="canvasShell">
+              <canvas id="mainChart"></canvas>
+              <div class="empty-state" id="emptyState">
+                <div>
+                  <strong>Добавьте числовые данные</strong>
+                  График появится автоматически.
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+  (() => {
+    Chart.register(ChartDataLabels);
+
+    const $ = id => document.getElementById(id);
+    const palette = [
+      "#635bff","#f06b3f","#7b61d1","#15a37d","#e2ad22",
+      "#d84f79","#3d91a7","#708238","#9a5cc6","#596b7d"
+    ];
+
+    const defaultState = {
+      type:"column",
+      title:"Активность пользователей",
+      subtitle:"Пример данных по неделям",
+      unit:"сеансов",
+      decimals:1,
+      legendPosition:"top",
+      showLegend:true,
+      showLabels:true,
+      showGrid:true,
+      beginAtZero:false,
+      smoothLines:true,
+      compactNumbers:false,
+      backgroundColor:"#ffffff",
+      exportWidth:1400,
+      exportHeight:800,
+      pieSource:0,
+      series:[
+        {name:"Все пользователи",color:"#635bff",chartType:"bar",hidden:false},
+        {name:"Новые",color:"#ff7f50",chartType:"bar",hidden:false},
+        {name:"Вернувшиеся",color:"#18bfa7",chartType:"line",hidden:false}
+      ],
+      rows:[
+        ["Неделя 1",120,96,48],
+        ["Неделя 2",148,112,61],
+        ["Неделя 3",136,124,58],
+        ["Неделя 4",172,139,72],
+        ["Неделя 5",188,151,85],
+        ["Неделя 6",204,168,93],
+        ["Неделя 7",192,173,89],
+        ["Неделя 8",226,181,102]
+      ]
+    };
+
+    let state = loadState() || clone(defaultState);
+    let chart = null;
+    let renderQueued = false;
+
+    const backgroundPlugin = {
+      id:"canvasBackground",
+      beforeDraw(chartInstance){
+        const {ctx}=chartInstance;
+        ctx.save();
+        ctx.globalCompositeOperation="destination-over";
+        ctx.fillStyle=state.backgroundColor || "#ffffff";
+        ctx.fillRect(0,0,chartInstance.width,chartInstance.height);
+        ctx.restore();
+      }
+    };
+
+    function clone(value){
+      return JSON.parse(JSON.stringify(value));
+    }
+
+    function escapeHtml(text){
+      return String(text ?? "").replace(/[&<>"']/g, ch => ({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+      })[ch]);
+    }
+
+    function hexToRgba(hex,alpha=1){
+      const clean=String(hex).replace("#","");
+      const full=clean.length===3 ? clean.split("").map(x=>x+x).join("") : clean;
+      const n=parseInt(full,16);
+      return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${alpha})`;
+    }
+
+    function parseNumber(value){
+      if(typeof value==="number") return Number.isFinite(value) ? value : null;
+      const cleaned=String(value ?? "")
+        .replace(/\s/g,"")
+        .replace(/₽|руб\.?|шт\.?|%|млн|тыс\.?/gi,"")
+        .replace(",",".");
+      if(cleaned==="") return null;
+      const n=Number(cleaned);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function showToast(message){
+      $("toast").textContent=message;
+      $("toast").classList.add("show");
+      clearTimeout(showToast.timer);
+      showToast.timer=setTimeout(()=>$("toast").classList.remove("show"),2200);
+    }
+
+    function saveState(){
+      try{localStorage.setItem("universal_chart_builder_v2",JSON.stringify(state));}catch{}
+    }
+
+    function loadState(){
+      try{
+        const raw=localStorage.getItem("universal_chart_builder_v2");
+        if(!raw) return null;
+        const parsed=JSON.parse(raw);
+        return parsed?.series && parsed?.rows ? parsed : null;
+      }catch{
+        return null;
+      }
+    }
+
+    function scheduleRender(){
+      if(renderQueued) return;
+      renderQueued=true;
+      requestAnimationFrame(()=>{
+        renderQueued=false;
+        readControls();
+        renderAll();
+        saveState();
+      });
+    }
+
+    function setControls(){
+      $("chartTitle").value=state.title;
+      $("chartSubtitle").value=state.subtitle;
+      $("unit").value=state.unit;
+      $("decimals").value=String(state.decimals);
+      $("legendPosition").value=state.legendPosition;
+      $("showLegend").checked=state.showLegend;
+      $("showLabels").checked=state.showLabels;
+      $("showGrid").checked=state.showGrid;
+      $("beginAtZero").checked=state.beginAtZero;
+      $("smoothLines").checked=state.smoothLines;
+      $("compactNumbers").checked=state.compactNumbers;
+      $("backgroundColor").value=state.backgroundColor;
+      $("exportWidth").value=state.exportWidth;
+      $("exportHeight").value=state.exportHeight;
+      updateTypeButtons();
+      updatePieSource();
+    }
+
+    function readControls(){
+      state.title=$("chartTitle").value.trim() || "Без названия";
+      state.subtitle=$("chartSubtitle").value.trim();
+      state.unit=$("unit").value.trim();
+      state.decimals=Number($("decimals").value);
+      state.legendPosition=$("legendPosition").value;
+      state.showLegend=$("showLegend").checked;
+      state.showLabels=$("showLabels").checked;
+      state.showGrid=$("showGrid").checked;
+      state.beginAtZero=$("beginAtZero").checked;
+      state.smoothLines=$("smoothLines").checked;
+      state.compactNumbers=$("compactNumbers").checked;
+      state.backgroundColor=$("backgroundColor").value;
+      state.exportWidth=clamp(Number($("exportWidth").value)||1400,400,4000);
+      state.exportHeight=clamp(Number($("exportHeight").value)||800,300,3000);
+      state.pieSource=Number($("pieSource").value)||0;
+    }
+
+    function clamp(value,min,max){
+      return Math.min(max,Math.max(min,value));
+    }
+
+    function formatValue(value,withUnit=true){
+      if(value===null || value===undefined || !Number.isFinite(Number(value))) return "—";
+      let number=Number(value);
+      let suffix=state.unit;
+
+      if(state.compactNumbers){
+        if(Math.abs(number)>=1_000_000){
+          number/=1_000_000;
+          suffix=suffix || "млн";
+        }else if(Math.abs(number)>=1_000){
+          number/=1_000;
+          suffix=suffix || "тыс.";
+        }
+      }
+
+      const formatted=new Intl.NumberFormat("ru-RU",{
+        minimumFractionDigits:state.decimals,
+        maximumFractionDigits:state.decimals
+      }).format(number);
+
+      return withUnit && suffix ? `${formatted} ${suffix}` : formatted;
+    }
+
+    function updateTypeButtons(){
+      document.querySelectorAll(".chart-type").forEach(btn=>{
+        btn.classList.toggle("active",btn.dataset.type===state.type);
+      });
+
+      const pieLike=["pie","doughnut"].includes(state.type);
+      $("pieSourceWrap").classList.toggle("visible",pieLike);
+    }
+
+    function updatePieSource(){
+      const select=$("pieSource");
+      const current=Math.min(state.pieSource,state.series.length-1);
+      state.pieSource=Math.max(0,current);
+      select.innerHTML=state.series.map((series,index)=>
+        `<option value="${index}" ${index===state.pieSource?"selected":""}>${escapeHtml(series.name)}</option>`
+      ).join("");
+    }
+
+    function renderTable(){
+      $("dataTable").innerHTML=`
+        <thead>
+          <tr>
+            <th>Категория</th>
+            ${state.series.map(s=>`<th>${escapeHtml(s.name)}</th>`).join("")}
+            <th class="row-action-cell"></th>
+          </tr>
+        </thead>
+        <tbody></tbody>`;
+
+      const tbody=$("dataTable").querySelector("tbody");
+
+      state.rows.forEach((row,rowIndex)=>{
+        const tr=document.createElement("tr");
+        const cells=[row[0],...state.series.map((_,index)=>row[index+1] ?? "")];
+
+        cells.forEach((value,colIndex)=>{
+          const td=document.createElement("td");
+          const input=document.createElement("input");
+          input.value=value ?? "";
+          input.placeholder=colIndex===0 ? "Категория" : "0";
+          input.inputMode=colIndex===0 ? "text" : "decimal";
+
+          input.addEventListener("input",event=>{
+            state.rows[rowIndex][colIndex]=event.target.value;
+            scheduleRender();
+          });
+
+          input.addEventListener("paste",event=>{
+            const text=event.clipboardData.getData("text");
+            if(!text.includes("\t") && !text.includes("\n")) return;
+            event.preventDefault();
+            applyMatrix(parseDelimited(text),rowIndex,colIndex);
+          });
+
+          td.appendChild(input);
+          tr.appendChild(td);
+        });
+
+        const action=document.createElement("td");
+        action.className="row-action-cell";
+        const remove=document.createElement("button");
+        remove.className="row-remove";
+        remove.type="button";
+        remove.textContent="×";
+        remove.title="Удалить строку";
+        remove.addEventListener("click",()=>{
+          state.rows.splice(rowIndex,1);
+          renderTable();
+          scheduleRender();
+        });
+        action.appendChild(remove);
+        tr.appendChild(action);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderSeries(){
+      const list=$("seriesList");
+      list.innerHTML="";
+
+      state.series.forEach((series,index)=>{
+        const item=document.createElement("div");
+        item.className="series-item";
+        item.innerHTML=`
+          <input type="color" value="${series.color}" title="Цвет ряда">
+          <input type="text" value="${escapeHtml(series.name)}" aria-label="Название ряда">
+          <select aria-label="Тип ряда">
+            <option value="bar" ${series.chartType==="bar"?"selected":""}>Колонны</option>
+            <option value="line" ${series.chartType==="line"?"selected":""}>Линия</option>
+          </select>
+          <button class="icon-btn ${series.hidden?"off":""}" type="button" title="Показать или скрыть">${series.hidden?"○":"●"}</button>
+          <button class="icon-btn remove" type="button" title="Удалить ряд">×</button>`;
+
+        const [color,name,type,visibility,remove]=item.children;
+
+        color.addEventListener("input",event=>{
+          state.series[index].color=event.target.value;
+          scheduleRender();
+        });
+
+        name.addEventListener("input",event=>{
+          state.series[index].name=event.target.value || `Ряд ${index+1}`;
+          renderTableHeader();
+          updatePieSource();
+          scheduleRender();
+        });
+
+        type.addEventListener("change",event=>{
+          state.series[index].chartType=event.target.value;
+          scheduleRender();
+        });
+
+        visibility.addEventListener("click",()=>{
+          state.series[index].hidden=!state.series[index].hidden;
+          renderSeries();
+          scheduleRender();
+        });
+
+        remove.addEventListener("click",()=>{
+          if(state.series.length<=1){
+            showToast("Нужен хотя бы один ряд данных");
+            return;
+          }
+          state.series.splice(index,1);
+          state.rows=state.rows.map(row=>[
+            row[0],
+            ...row.slice(1).filter((_,seriesIndex)=>seriesIndex!==index)
+          ]);
+          state.pieSource=Math.min(state.pieSource,state.series.length-1);
+          renderSeries();
+          renderTable();
+          updatePieSource();
+          scheduleRender();
+        });
+
+        list.appendChild(item);
+      });
+    }
+
+    function renderTableHeader(){
+      const head=$("dataTable").querySelector("thead");
+      if(!head) return;
+      head.innerHTML=`
+        <tr>
+          <th>Категория</th>
+          ${state.series.map(s=>`<th>${escapeHtml(s.name)}</th>`).join("")}
+          <th class="row-action-cell"></th>
+        </tr>`;
+    }
+
+    function addRow(){
+      state.rows.push([`Категория ${state.rows.length+1}`,...state.series.map(()=>"")]);
+      renderTable();
+      scheduleRender();
+      requestAnimationFrame(()=>{
+        const wrap=document.querySelector(".table-wrap");
+        wrap.scrollTop=wrap.scrollHeight;
+      });
+    }
+
+    function addSeries(){
+      const index=state.series.length;
+      state.series.push({
+        name:`Ряд ${index+1}`,
+        color:palette[index%palette.length],
+        chartType:index===0?"bar":"line",
+        hidden:false
+      });
+      state.rows=state.rows.map(row=>[...row,""]);
+      renderSeries();
+      renderTable();
+      updatePieSource();
+      scheduleRender();
+    }
+
+    function parseDelimited(text){
+      const normalized=String(text).trim().replace(/\r/g,"");
+      if(!normalized) return [];
+      const delimiter=normalized.includes("\t") ? "\t" : normalized.includes(";") ? ";" : ",";
+      return normalized.split("\n").filter(Boolean).map(line=>splitLine(line,delimiter));
+    }
+
+    function splitLine(line,delimiter){
+      const result=[];
+      let current="";
+      let quoted=false;
+
+      for(let index=0;index<line.length;index++){
+        const char=line[index];
+        if(char==='"'){
+          if(quoted && line[index+1]==='"'){
+            current+='"';
+            index++;
+          }else{
+            quoted=!quoted;
+          }
+        }else if(char===delimiter && !quoted){
+          result.push(current.trim());
+          current="";
+        }else{
+          current+=char;
+        }
+      }
+
+      result.push(current.trim());
+      return result;
+    }
+
+    function applyMatrix(matrix,startRow=0,startCol=0){
+      if(!matrix.length) return;
+
+      const maxCols=Math.max(...matrix.map(row=>row.length));
+      const requiredSeries=Math.max(0,startCol+maxCols-1);
+
+      while(state.series.length<requiredSeries){
+        const index=state.series.length;
+        state.series.push({
+          name:`Ряд ${index+1}`,
+          color:palette[index%palette.length],
+          chartType:index===0?"bar":"line",
+          hidden:false
+        });
+      }
+
+      while(state.rows.length<startRow+matrix.length){
+        state.rows.push(["",...state.series.map(()=>"")]);
+      }
+
+      state.rows=state.rows.map(row=>{
+        const copy=[...row];
+        while(copy.length<state.series.length+1) copy.push("");
+        return copy;
+      });
+
+      matrix.forEach((row,rowOffset)=>{
+        row.forEach((value,colOffset)=>{
+          const targetCol=startCol+colOffset;
+          if(targetCol<=state.series.length){
+            state.rows[startRow+rowOffset][targetCol]=value;
+          }
+        });
+      });
+
+      renderSeries();
+      renderTable();
+      updatePieSource();
+      scheduleRender();
+    }
+
+    function applyPaste(){
+      const matrix=parseDelimited($("pasteArea").value);
+      if(!matrix.length){
+        showToast("Сначала вставьте таблицу");
+        return;
+      }
+
+      let header=matrix[0];
+      let body=matrix.slice(1);
+
+      if(parseNumber(header[1])!==null || matrix.length===1){
+        body=matrix;
+        const count=Math.max(...matrix.map(row=>row.length))-1;
+        header=["Категория",...Array.from({length:count},(_,i)=>`Ряд ${i+1}`)];
+      }
+
+      const seriesCount=Math.max(1,header.length-1);
+
+      state.series=Array.from({length:seriesCount},(_,index)=>({
+        name:header[index+1] || `Ряд ${index+1}`,
+        color:state.series[index]?.color || palette[index%palette.length],
+        chartType:state.series[index]?.chartType || (index===0?"bar":"line"),
+        hidden:false
+      }));
+
+      state.rows=body
+        .filter(row=>row.some(value=>String(value).trim()!==""))
+        .map(row=>{
+          const result=[row[0] ?? ""];
+          for(let index=0;index<seriesCount;index++){
+            result.push(row[index+1] ?? "");
+          }
+          return result;
+        });
+
+      state.pieSource=0;
+      renderSeries();
+      renderTable();
+      updatePieSource();
+      scheduleRender();
+      showToast("Данные применены");
+    }
+
+    function createGradient(ctx,color){
+      const gradient=ctx.createLinearGradient(0,0,0,560);
+      gradient.addColorStop(0,hexToRgba(color,.3));
+      gradient.addColorStop(.68,hexToRgba(color,.08));
+      gradient.addColorStop(1,hexToRgba(color,0));
+      return gradient;
+    }
+
+    function buildDatasets(ctx){
+      const type=state.type;
+      const labels=state.rows.map(row=>String(row[0] ?? ""));
+
+      if(["pie","doughnut"].includes(type)){
+        const source=Math.min(state.pieSource,state.series.length-1);
+        return [{
+          label:state.series[source]?.name || "Значение",
+          data:state.rows.map(row=>parseNumber(row[source+1]) ?? 0),
+          backgroundColor:labels.map((_,index)=>palette[index%palette.length]),
+          borderColor:state.backgroundColor,
+          borderWidth:3,
+          hoverOffset:8
+        }];
+      }
+
+      return state.series.map((series,index)=>{
+        const values=state.rows.map(row=>parseNumber(row[index+1]));
+        const isMixed=type==="mixed";
+        const datasetType=isMixed ? series.chartType : ["column","bar","stackedBar"].includes(type) ? "bar" : "line";
+        const isLine=datasetType==="line";
+        const fill=["area","step","stackedArea"].includes(type);
+
+        return {
+          type:datasetType,
+          label:series.name,
+          data:values,
+          hidden:series.hidden,
+          borderColor:series.color,
+          backgroundColor:
+            fill && isLine
+              ? createGradient(ctx,series.color)
+              : datasetType==="bar"
+                ? hexToRgba(series.color,.7)
+                : hexToRgba(series.color,.12),
+          fill,
+          tension:state.smoothLines && type!=="step" ? .38 : 0,
+          stepped:type==="step" ? "middle" : false,
+          borderWidth:isLine ? 3 : 1,
+          pointRadius:isLine ? 3 : 0,
+          pointHoverRadius:isLine ? 5 : 0,
+          pointBackgroundColor:"#fff",
+          pointBorderColor:series.color,
+          pointBorderWidth:2,
+          borderRadius:datasetType==="bar" ? 7 : 0,
+          borderSkipped:false,
+          order:datasetType==="line" ? 1 : 2
+        };
+      });
+    }
+
+    function buildConfig(canvas,forExport=false){
+      const ctx=canvas.getContext("2d");
+      const type=state.type;
+      const isPie=["pie","doughnut"].includes(type);
+      const isRadar=type==="radar";
+      const horizontal=type==="bar";
+      const stacked=["stackedBar","stackedArea"].includes(type);
+
+      const config={
+        type:isPie ? type : "bar",
+        data:{
+          labels:state.rows.map(row=>String(row[0] ?? "")),
+          datasets:buildDatasets(ctx)
+        },
+        options:{
+          responsive:!forExport,
+          maintainAspectRatio:false,
+          animation:forExport ? false : {duration:320,easing:"easeOutQuart"},
+          indexAxis:horizontal ? "y" : "x",
+          interaction:{mode:isPie?"nearest":"index",intersect:false},
+          layout:{
+            padding:{
+              top:state.showLabels && !isPie ? 34 : 8,
+              right:14,
+              bottom:8,
+              left:8
+            }
+          },
+          plugins:{
+            title:{
+              display:Boolean(state.title),
+              text:state.title,
+              color:"#171a2b",
+              align:"start",
+              padding:{top:6,bottom:3},
+              font:{size:forExport?24:18,weight:"800"}
+            },
+            subtitle:{
+              display:Boolean(state.subtitle),
+              text:state.subtitle,
+              color:"#718096",
+              align:"start",
+              padding:{bottom:12},
+              font:{size:forExport?15:11,weight:"500"}
+            },
+            legend:{
+              display:state.showLegend,
+              position:state.legendPosition,
+              labels:{
+                usePointStyle:true,
+                pointStyle:"circle",
+                boxWidth:8,
+                boxHeight:8,
+                color:"#536273",
+                padding:14,
+                font:{size:forExport?14:11,weight:"700"}
+              }
+            },
+            tooltip:{
+              backgroundColor:"rgba(24,34,48,.95)",
+              padding:11,
+              cornerRadius:10,
+              titleFont:{weight:"800"},
+              callbacks:{
+                label:context=>{
+                  const value=isPie ? context.parsed : (horizontal ? context.parsed.x : context.parsed.y);
+                  return `${context.dataset.label}: ${formatValue(value,true)}`;
+                }
+              }
+            },
+            datalabels:{
+              display:context=>state.showLabels && !context.dataset.hidden,
+              color:isPie ? "#ffffff" : context=>{
+                const datasetType=context.dataset.type || "bar";
+                return datasetType==="bar" ? "#25283a" : (context.dataset.borderColor || "#334155");
+              },
+              textStrokeColor:isPie ? "rgba(0,0,0,.28)" : "transparent",
+              textStrokeWidth:isPie ? 2 : 0,
+              backgroundColor:isPie ? "transparent" : "rgba(255,255,255,.94)",
+              borderColor:isPie ? "transparent" : "rgba(213,216,230,.95)",
+              borderWidth:isPie ? 0 : 1,
+              borderRadius:6,
+              padding:isPie ? 2 : {top:4,right:6,bottom:4,left:6},
+              anchor:isPie ? "center" : context=>{
+                const datasetType=context.dataset.type || "bar";
+                return datasetType==="bar" ? "end" : "end";
+              },
+              align:isPie ? "center" : context=>{
+                const datasetType=context.dataset.type || "bar";
+                if(horizontal && datasetType==="bar") return "right";
+                return datasetType==="bar" ? "end" : "top";
+              },
+              offset:isPie ? 0 : 4,
+              clamp:true,
+              clip:false,
+              font:{size:forExport?14:10,weight:"800"},
+              formatter:value=>formatValue(value,true)
+            }
+          },
+          scales:isPie ? {} : {
+            x:{
+              stacked,
+              grid:{
+                display:horizontal ? state.showGrid : false,
+                color:"rgba(113,128,150,.13)"
+              },
+              border:{display:false},
+              ticks:{
+                color:"#718096",
+                font:{size:forExport?13:10},
+                maxRotation:0,
+                autoSkip:true
+              }
+            },
+            y:{
+              stacked,
+              beginAtZero:state.beginAtZero,
+              grid:{
+                display:horizontal ? false : state.showGrid,
+                color:"rgba(113,128,150,.13)",
+                drawTicks:false
+              },
+              border:{display:false},
+              ticks:{
+                color:"#718096",
+                padding:7,
+                font:{size:forExport?13:10},
+                callback:value=>formatValue(value,false)
+              }
+            }
+          }
+        },
+        plugins:[backgroundPlugin]
+      };
+
+      if(type==="doughnut"){
+        config.options.cutout="58%";
+      }
+
+      return config;
+    }
+
+    function updatePreviewRatio(){
+      const width=clamp(Number(state.exportWidth)||1400,400,4000);
+      const height=clamp(Number(state.exportHeight)||800,300,3000);
+      $("previewSizeText").textContent=`${width} × ${height} px`;
+      $("canvasShell").style.aspectRatio=`${width} / ${height}`;
+    }
+
+    function renderChart(){
+      const validValues=state.rows.reduce((count,row)=>
+        count+row.slice(1).filter(value=>parseNumber(value)!==null).length,0
+      );
+
+      $("emptyState").style.display=validValues ? "none" : "grid";
+      updatePreviewRatio();
+
+      if(chart) chart.destroy();
+      chart=new Chart($("mainChart"),buildConfig($("mainChart"),false));
+    }
+
+    function renderAll(){
+      updateTypeButtons();
+      updatePieSource();
+      renderChart();
+    }
+
+    function switchDataTab(name){
+      document.querySelectorAll("[data-data-tab]").forEach(tab=>{
+        tab.classList.toggle("active",tab.dataset.dataTab===name);
+      });
+
+      $("dataTabTable").classList.toggle("active",name==="table");
+      $("dataTabPaste").classList.toggle("active",name==="paste");
+      $("dataTabSeries").classList.toggle("active",name==="series");
+    }
+
+    function toCsv(){
+      const rows=[["Категория",...state.series.map(series=>series.name)],...state.rows];
+      return rows.map(row=>row.map(value=>{
+        const text=String(value ?? "");
+        return /[;"\n]/.test(text) ? `"${text.replace(/"/g,'""')}"` : text;
+      }).join(";")).join("\n");
+    }
+
+    function downloadBlob(content,filename,type){
+      const blob=content instanceof Blob ? content : new Blob([content],{type});
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement("a");
+      link.href=url;
+      link.download=filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),500);
+    }
+
+    function slugify(text){
+      return String(text||"graph")
+        .toLowerCase()
+        .replace(/[^a-zа-яё0-9]+/gi,"-")
+        .replace(/^-|-$/g,"") || "graph";
+    }
+
+    function exportPng(){
+      readControls();
+
+      const canvas=document.createElement("canvas");
+      canvas.width=state.exportWidth;
+      canvas.height=state.exportHeight;
+      canvas.style.width=`${state.exportWidth}px`;
+      canvas.style.height=`${state.exportHeight}px`;
+
+      const exportChart=new Chart(canvas,buildConfig(canvas,true));
+
+      requestAnimationFrame(()=>{
+        const link=document.createElement("a");
+        link.href=canvas.toDataURL("image/png",1);
+        link.download=`${slugify(state.title)}.png`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        exportChart.destroy();
+        showToast("PNG сохранён");
+      });
+    }
+
+    function saveProject(){
+      readControls();
+      downloadBlob(
+        JSON.stringify(state,null,2),
+        `${slugify(state.title)}-project.json`,
+        "application/json"
+      );
+      showToast("Проект сохранён");
+    }
+
+    function openProject(file){
+      const reader=new FileReader();
+      reader.onload=()=>{
+        try{
+          const parsed=JSON.parse(reader.result);
+          if(!Array.isArray(parsed.series) || !Array.isArray(parsed.rows)) throw new Error();
+          state={...clone(defaultState),...parsed};
+          setControls();
+          renderSeries();
+          renderTable();
+          renderAll();
+          saveState();
+          showToast("Проект открыт");
+        }catch{
+          showToast("Не удалось открыть проект");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function importCsv(file){
+      const reader=new FileReader();
+      reader.onload=()=>{
+        $("pasteArea").value=reader.result;
+        applyPaste();
+        switchDataTab("table");
+      };
+      reader.readAsText(file,"UTF-8");
+    }
+
+    function copyTemplate(){
+      const text=[
+        ["Категория",...state.series.map(series=>series.name)],
+        ...state.rows
+      ].map(row=>row.join("\t")).join("\n");
+
+      navigator.clipboard.writeText(text)
+        .then(()=>showToast("Шаблон скопирован"))
+        .catch(()=>showToast("Не удалось скопировать"));
+    }
+
+    function resetProject(){
+      if(!confirm("Очистить текущий график и создать новый?")) return;
+      state=clone(defaultState);
+      state.title="Новый график";
+      state.subtitle="";
+      state.rows=[
+        ["Категория 1",10,14,18],
+        ["Категория 2",16,12,21],
+        ["Категория 3",12,19,15],
+        ["Категория 4",22,17,24]
+      ];
+      setControls();
+      renderSeries();
+      renderTable();
+      renderAll();
+      saveState();
+    }
+
+    function bind(){
+      document.querySelectorAll(".chart-type").forEach(button=>{
+        button.addEventListener("click",()=>{
+          state.type=button.dataset.type;
+          updateTypeButtons();
+          scheduleRender();
+        });
+      });
+
+      document.querySelectorAll("[data-data-tab]").forEach(tab=>{
+        tab.addEventListener("click",()=>switchDataTab(tab.dataset.dataTab));
+      });
+
+      [
+        "chartTitle","chartSubtitle","unit","decimals","legendPosition",
+        "showLegend","showLabels","showGrid","beginAtZero","smoothLines",
+        "compactNumbers","backgroundColor","exportWidth","exportHeight","pieSource"
+      ].forEach(id=>{
+        const element=$(id);
+        const event=(element.type==="checkbox" || element.tagName==="SELECT") ? "change" : "input";
+        element.addEventListener(event,scheduleRender);
+      });
+
+      $("addRow").addEventListener("click",addRow);
+      $("addSeries").addEventListener("click",addSeries);
+      $("addSeries2").addEventListener("click",addSeries);
+
+      $("clearData").addEventListener("click",()=>{
+        state.rows=[["",...state.series.map(()=>"")]];
+        renderTable();
+        scheduleRender();
+      });
+
+      $("applyPaste").addEventListener("click",applyPaste);
+      $("copyTemplate").addEventListener("click",copyTemplate);
+      $("exportCsv").addEventListener("click",()=>
+        downloadBlob("\ufeff"+toCsv(),`${slugify(state.title)}.csv`,"text/csv;charset=utf-8")
+      );
+
+      $("csvInput").addEventListener("change",event=>{
+        if(event.target.files[0]) importCsv(event.target.files[0]);
+        event.target.value="";
+      });
+
+      $("newProject").addEventListener("click",resetProject);
+      $("resetDefault").addEventListener("click",()=>{
+        if(!confirm("Вернуть демонстрационные данные и настройки по умолчанию?")) return;
+        state=clone(defaultState);
+        setControls();
+        renderSeries();
+        renderTable();
+        renderAll();
+        saveState();
+        showToast("Данные по умолчанию восстановлены");
+      });
+      $("saveProject").addEventListener("click",saveProject);
+
+      $("projectInput").addEventListener("change",event=>{
+        if(event.target.files[0]) openProject(event.target.files[0]);
+        event.target.value="";
+      });
+
+      $("downloadPng").addEventListener("click",exportPng);
+      $("downloadPng2").addEventListener("click",exportPng);
+
+      window.addEventListener("resize",()=>chart?.resize());
+    }
+
+    setControls();
+    renderSeries();
+    renderTable();
+    bind();
+    renderAll();
+  })();
+  </script>
+</body>
+</html>
