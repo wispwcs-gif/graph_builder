@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Универсальный конструктор графиков и диаграмм с импортом данных из Excel и CSV." />
+  <meta name="description" content="Универсальный конструктор графиков и диаграмм с умным импортом Excel, CSV и предпросмотром вариантов." />
   <title>Конструктор графиков</title>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
   <style>
     :root{
@@ -942,6 +943,617 @@
       accent-color:#635bff;
     }
 
+  
+    /* Умный импорт XLSX */
+    .xlsx-quick-btn{
+      color:#4d46e5;
+      border-color:#d8d5ff;
+      background:linear-gradient(180deg,#faf9ff,#f0efff);
+    }
+
+    .xlsx-dropzone{
+      display:grid;
+      grid-template-columns:52px minmax(0,1fr) auto;
+      gap:12px;
+      align-items:center;
+      min-height:92px;
+      padding:15px;
+      border:1.5px dashed #bbb8ee;
+      border-radius:14px;
+      background:
+        radial-gradient(circle at 0 0,rgba(99,91,255,.10),transparent 34%),
+        linear-gradient(135deg,#faf9ff,#fff9f4);
+      cursor:pointer;
+      transition:.2s;
+    }
+
+    .xlsx-dropzone:hover,
+    .xlsx-dropzone.dragover{
+      transform:translateY(-1px);
+      border-color:#635bff;
+      box-shadow:0 11px 25px rgba(99,91,255,.12);
+    }
+
+    .xlsx-drop-icon{
+      width:48px;
+      height:48px;
+      display:grid;
+      place-items:center;
+      border-radius:14px;
+      color:#fff;
+      font-size:18px;
+      font-weight:950;
+      background:linear-gradient(145deg,#21a366,#16844f);
+      box-shadow:0 9px 20px rgba(33,163,102,.22);
+    }
+
+    .xlsx-drop-copy{
+      min-width:0;
+      display:grid;
+      gap:3px;
+    }
+
+    .xlsx-drop-copy strong{
+      color:#282b3d;
+      font-size:13px;
+    }
+
+    .xlsx-drop-copy small{
+      color:#74798d;
+      font-size:10px;
+      line-height:1.4;
+    }
+
+    .xlsx-drop-action{
+      padding:8px 10px;
+      border:1px solid #d9d7f2;
+      border-radius:9px;
+      background:#fff;
+      color:#514aaf;
+      font-size:10px;
+      font-weight:900;
+      white-space:nowrap;
+    }
+
+    .xlsx-import-options{
+      margin-top:9px;
+    }
+
+    .xlsx-check{
+      background:#fbfbfe;
+    }
+
+    .xlsx-status{
+      margin-top:10px;
+      padding:10px 11px;
+      border:1px solid #e5e6ef;
+      border-radius:10px;
+      background:#fbfcfe;
+      color:#72788a;
+      font-size:10px;
+      line-height:1.45;
+    }
+
+    .xlsx-status.loading{
+      color:#4d46e5;
+      border-color:#dad8ff;
+      background:#f6f5ff;
+    }
+
+    .xlsx-status.success{
+      color:#167650;
+      border-color:#caeadc;
+      background:#f2fbf7;
+    }
+
+    .xlsx-status.error{
+      color:#b83d55;
+      border-color:#f0ccd4;
+      background:#fff5f7;
+    }
+
+    .xlsx-results{
+      display:grid;
+      gap:13px;
+      margin-top:12px;
+    }
+
+    .xlsx-sheet{
+      border:1px solid #e4e5ed;
+      border-radius:14px;
+      overflow:hidden;
+      background:#fff;
+    }
+
+    .xlsx-sheet-head{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding:11px 12px;
+      background:linear-gradient(180deg,#fbfbfe,#f5f6fa);
+      border-bottom:1px solid #e7e8ef;
+    }
+
+    .xlsx-sheet-head strong{
+      color:#303347;
+      font-size:12px;
+    }
+
+    .xlsx-sheet-head span{
+      color:#7a7f91;
+      font-size:9px;
+      font-weight:800;
+    }
+
+    .xlsx-table-block{
+      padding:12px;
+      border-bottom:1px solid #ececf2;
+    }
+
+    .xlsx-table-block:last-child{
+      border-bottom:0;
+    }
+
+    .xlsx-table-title-row{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:10px;
+      margin-bottom:9px;
+    }
+
+    .xlsx-table-title-row h4{
+      margin:0;
+      color:#292c3e;
+      font-size:12px;
+      line-height:1.3;
+    }
+
+    .xlsx-table-meta{
+      display:flex;
+      gap:5px;
+      flex-wrap:wrap;
+      margin-top:4px;
+    }
+
+    .xlsx-chip{
+      display:inline-flex;
+      align-items:center;
+      padding:4px 7px;
+      border-radius:999px;
+      color:#696f82;
+      background:#f2f3f7;
+      border:1px solid #e6e7ee;
+      font-size:8px;
+      font-weight:850;
+    }
+
+    .xlsx-chip.recommended{
+      color:#167650;
+      background:#ecfaf4;
+      border-color:#cceade;
+    }
+
+    .xlsx-suggestion-grid{
+      display:grid;
+      grid-template-columns:repeat(3,minmax(0,1fr));
+      gap:8px;
+    }
+
+    .xlsx-suggestion{
+      min-width:0;
+      overflow:hidden;
+      border:1px solid #e5e6ef;
+      border-radius:12px;
+      background:#fff;
+      transition:.18s;
+    }
+
+    .xlsx-suggestion:hover{
+      transform:translateY(-2px);
+      border-color:#c9c7f3;
+      box-shadow:0 10px 23px rgba(71,64,160,.10);
+    }
+
+    .xlsx-suggestion.is-recommended{
+      border-color:#bcb8f3;
+      box-shadow:0 0 0 2px rgba(99,91,255,.08);
+    }
+
+    .xlsx-suggestion-head{
+      min-height:58px;
+      padding:9px 9px 7px;
+      background:linear-gradient(180deg,#fdfdff,#f7f7fb);
+      border-bottom:1px solid #ececf2;
+    }
+
+    .xlsx-suggestion-head strong{
+      display:block;
+      color:#333649;
+      font-size:10px;
+      line-height:1.25;
+    }
+
+    .xlsx-suggestion-head small{
+      display:block;
+      margin-top:3px;
+      color:#7a7f91;
+      font-size:8px;
+      line-height:1.3;
+    }
+
+    .xlsx-preview-wrap{
+      height:150px;
+      padding:6px;
+      background:#fff;
+    }
+
+    .xlsx-preview-wrap canvas{
+      width:100%!important;
+      height:100%!important;
+    }
+
+    .xlsx-suggestion-foot{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:7px;
+      padding:8px;
+      border-top:1px solid #ececf2;
+      background:#fcfcfe;
+    }
+
+    .xlsx-suggestion-foot span{
+      color:#848899;
+      font-size:8px;
+      line-height:1.25;
+    }
+
+    .xlsx-use-btn{
+      flex:0 0 auto;
+      border:0;
+      border-radius:8px;
+      padding:7px 8px;
+      color:#fff;
+      background:linear-gradient(135deg,#635bff,#795bff);
+      font-size:9px;
+      font-weight:900;
+      cursor:pointer;
+    }
+
+    .xlsx-empty-sheet{
+      padding:11px 12px;
+      color:#888d9d;
+      font-size:10px;
+    }
+
+    @media(max-width:1500px){
+      .xlsx-suggestion-grid{grid-template-columns:1fr 1fr}
+    }
+
+    @media(max-width:1220px){
+      .xlsx-suggestion-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+    }
+
+    @media(max-width:800px){
+      .xlsx-suggestion-grid{grid-template-columns:1fr}
+      .xlsx-dropzone{grid-template-columns:46px minmax(0,1fr)}
+      .xlsx-drop-action{grid-column:1/3;justify-self:start}
+    }
+
+  
+    /* Руководство по программе */
+    .guide-open-btn{
+      color:#5b45df;
+      border-color:#d9d4ff;
+      background:linear-gradient(180deg,#ffffff,#f6f3ff);
+    }
+
+    .guide-open-btn::before{
+      content:"?";
+      width:18px;
+      height:18px;
+      display:grid;
+      place-items:center;
+      border-radius:50%;
+      color:#fff;
+      background:linear-gradient(135deg,#635bff,#8d62ff);
+      font-size:11px;
+      font-weight:950;
+      box-shadow:0 5px 12px rgba(99,91,255,.22);
+    }
+
+    .guide-layer{
+      position:fixed;
+      inset:0;
+      z-index:1000;
+      display:none;
+      pointer-events:none;
+    }
+
+    .guide-layer.open{
+      display:block;
+    }
+
+    .guide-dimmer{
+      position:absolute;
+      inset:0;
+      background:rgba(20,18,35,.55);
+      backdrop-filter:blur(1.5px);
+      pointer-events:auto;
+    }
+
+    .guide-highlight{
+      position:fixed;
+      z-index:1001;
+      border:3px solid #8c6bff;
+      border-radius:16px;
+      box-shadow:
+        0 0 0 5px rgba(140,107,255,.18),
+        0 18px 44px rgba(13,10,35,.26);
+      pointer-events:none;
+      transition:left .22s ease,top .22s ease,width .22s ease,height .22s ease;
+    }
+
+    .guide-popover{
+      position:fixed;
+      z-index:1002;
+      width:min(390px,calc(100vw - 28px));
+      padding:21px;
+      border:1px solid rgba(222,218,255,.95);
+      border-radius:20px;
+      color:#28233b;
+      background:
+        radial-gradient(circle at 100% 0,rgba(255,127,80,.12),transparent 32%),
+        radial-gradient(circle at 0 100%,rgba(99,91,255,.13),transparent 35%),
+        #fff;
+      box-shadow:0 26px 70px rgba(15,11,35,.34);
+      pointer-events:auto;
+      transition:left .22s ease,top .22s ease;
+    }
+
+    .guide-close{
+      position:absolute;
+      right:12px;
+      top:11px;
+      width:32px;
+      height:32px;
+      border:0;
+      border-radius:10px;
+      color:#78738b;
+      background:rgba(245,244,250,.9);
+      font-size:21px;
+      line-height:1;
+    }
+
+    .guide-close:hover{
+      color:#403a55;
+      background:#eeeafc;
+    }
+
+    .guide-topline{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      padding-right:34px;
+      margin-bottom:14px;
+    }
+
+    .guide-badge{
+      padding:5px 8px;
+      border-radius:999px;
+      color:#5a45d4;
+      background:#eeebff;
+      font-size:10px;
+      font-weight:950;
+    }
+
+    .guide-mini-title{
+      color:#8a849a;
+      font-size:10px;
+      font-weight:800;
+      text-transform:uppercase;
+      letter-spacing:.06em;
+    }
+
+    .guide-icon{
+      width:48px;
+      height:48px;
+      display:grid;
+      place-items:center;
+      margin-bottom:13px;
+      border-radius:15px;
+      color:#fff;
+      background:linear-gradient(145deg,#635bff,#8c62ff 58%,#ff7f50);
+      box-shadow:0 12px 26px rgba(99,91,255,.24);
+      font-size:20px;
+    }
+
+    .guide-popover h2{
+      margin:0 0 8px;
+      color:#262137;
+      font-size:21px;
+      line-height:1.18;
+      letter-spacing:-.035em;
+    }
+
+    .guide-popover p{
+      margin:0;
+      color:#6d687d;
+      font-size:12px;
+      line-height:1.6;
+    }
+
+    .guide-progress{
+      display:flex;
+      gap:6px;
+      margin-top:18px;
+    }
+
+    .guide-dot{
+      width:8px;
+      height:8px;
+      border:0;
+      border-radius:50%;
+      padding:0;
+      background:#ddd9e8;
+      transition:.2s;
+    }
+
+    .guide-dot.active{
+      width:23px;
+      border-radius:999px;
+      background:linear-gradient(90deg,#635bff,#8c62ff);
+    }
+
+    .guide-actions{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      padding-top:17px;
+      margin-top:16px;
+      border-top:1px solid #ece9f3;
+    }
+
+    .guide-actions-right{
+      display:flex;
+      gap:7px;
+    }
+
+    .guide-skip{
+      color:#767184;
+      background:transparent;
+      border-color:transparent;
+      box-shadow:none;
+    }
+
+    body.guide-active{
+      overflow:hidden;
+    }
+
+    /* Подвал карточки XLSX: одна отцентрированная кнопка */
+    .xlsx-suggestion-foot{
+      min-height:49px;
+      justify-content:center;
+      padding:9px 10px 10px;
+    }
+
+    .xlsx-suggestion-foot span{
+      display:none;
+    }
+
+    .xlsx-use-btn{
+      width:min(148px,100%);
+      min-height:32px;
+      padding:8px 15px;
+      text-align:center;
+      box-shadow:0 7px 16px rgba(99,91,255,.20);
+      transition:transform .18s ease,box-shadow .18s ease;
+    }
+
+    .xlsx-use-btn:hover{
+      transform:translateY(-1px);
+      box-shadow:0 10px 20px rgba(99,91,255,.27);
+    }
+
+    @media(max-width:720px){
+      .guide-popover{
+        left:14px!important;
+        right:14px!important;
+        bottom:14px!important;
+        top:auto!important;
+        width:auto;
+      }
+
+      .guide-highlight{
+        border-radius:12px;
+      }
+
+      .guide-actions{
+        align-items:stretch;
+      }
+
+      .guide-actions-right{
+        margin-left:auto;
+      }
+    }
+
+  
+    /* Демонстрационный XLSX-пример, который показывается только в руководстве */
+    .guide-xlsx-demo{
+      animation:guideDemoAppear .25s ease both;
+    }
+
+    .guide-xlsx-demo .xlsx-table-block{
+      background:linear-gradient(180deg,#ffffff,#fcfbff);
+    }
+
+    .guide-xlsx-demo .xlsx-suggestion{
+      pointer-events:none;
+    }
+
+    .guide-xlsx-demo .xlsx-use-btn{
+      opacity:.86;
+      cursor:default;
+    }
+
+    .guide-demo-preview{
+      width:100%;
+      height:100%;
+      display:block;
+    }
+
+    .guide-demo-preview text{
+      font-family:Inter,ui-sans-serif,system-ui,sans-serif;
+      fill:#777186;
+      font-size:7px;
+    }
+
+    .guide-demo-preview .grid{
+      stroke:#eceaf3;
+      stroke-width:1;
+    }
+
+    .guide-demo-preview .axis{
+      stroke:#dedbe8;
+      stroke-width:1;
+    }
+
+    .guide-demo-preview .line-a{
+      fill:none;
+      stroke:#635bff;
+      stroke-width:2.2;
+      stroke-linecap:round;
+      stroke-linejoin:round;
+    }
+
+    .guide-demo-preview .line-b{
+      fill:none;
+      stroke:#ff7f50;
+      stroke-width:2.2;
+      stroke-linecap:round;
+      stroke-linejoin:round;
+    }
+
+    .guide-demo-preview .line-c{
+      fill:none;
+      stroke:#18bfa7;
+      stroke-width:2.2;
+      stroke-linecap:round;
+      stroke-linejoin:round;
+    }
+
+    .guide-demo-preview .dot-a{fill:#635bff}
+    .guide-demo-preview .dot-b{fill:#ff7f50}
+    .guide-demo-preview .dot-c{fill:#18bfa7}
+
+    @keyframes guideDemoAppear{
+      from{opacity:0;transform:translateY(7px)}
+      to{opacity:1;transform:translateY(0)}
+    }
+
   </style>
 </head>
 
@@ -954,6 +1566,7 @@
       </div>
 
       <div class="header-actions">
+        <button class="btn guide-open-btn" id="openGuide" type="button">Руководство</button>
         <button class="btn" id="newProject">Новый график</button>
         <button class="btn" id="resetDefault">Данные по умолчанию</button>
         <button class="btn" id="saveProject">Сохранить проект</button>
@@ -1093,6 +1706,7 @@
           <div class="card-body">
             <div class="tabs">
               <button class="tab active" data-data-tab="table">Таблица</button>
+              <button class="tab" data-data-tab="xlsx">XLSX-файл</button>
               <button class="tab" data-data-tab="paste">Вставка из Excel</button>
               <button class="tab" data-data-tab="series">Ряды</button>
             </div>
@@ -1105,6 +1719,7 @@
                   <button class="btn small danger" id="clearData">Очистить</button>
                 </div>
                 <div class="actions-row">
+                  <label class="btn small xlsx-quick-btn" for="xlsxInput">Импорт XLSX</label>
                   <label class="btn small" for="csvInput">Импорт CSV</label>
                   <input class="file-input" id="csvInput" type="file" accept=".csv,text/csv" />
                   <button class="btn small" id="exportCsv">Экспорт CSV</button>
@@ -1114,6 +1729,29 @@
               <div class="table-wrap">
                 <table id="dataTable"></table>
               </div>
+            </div>
+
+            <div class="tab-panel" id="dataTabXlsx">
+              <input class="file-input" id="xlsxInput" type="file" accept=".xlsx,.xls,.xlsm,.xlsb,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" />
+
+              <label class="xlsx-dropzone" id="xlsxDropzone" for="xlsxInput">
+                <span class="xlsx-drop-icon">X</span>
+                <span class="xlsx-drop-copy">
+                  <strong>Загрузите Excel-файл</strong>
+                  <small>Программа прочитает все листы, найдёт таблицы и покажет варианты графиков.</small>
+                </span>
+                <span class="xlsx-drop-action">Выбрать файл</span>
+              </label>
+
+              <div class="xlsx-import-options">
+                <label class="check xlsx-check"><input id="xlsxExcludeTotals" type="checkbox" checked /> Исключать строки и столбцы «Итого», «Всего», «Год»</label>
+              </div>
+
+              <div class="xlsx-status" id="xlsxStatus">
+                Здесь появятся листы, найденные таблицы и готовые варианты с предпросмотром.
+              </div>
+
+              <div class="xlsx-results" id="xlsxResults"></div>
             </div>
 
             <div class="tab-panel" id="dataTabPaste">
@@ -1248,6 +1886,35 @@
     </div>
   </main>
 
+
+  <div class="guide-layer" id="guideLayer" aria-hidden="true">
+    <div class="guide-dimmer" id="guideDimmer"></div>
+    <div class="guide-highlight" id="guideHighlight"></div>
+
+    <section class="guide-popover" id="guidePopover" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+      <button class="guide-close" id="guideClose" type="button" aria-label="Закрыть руководство">×</button>
+
+      <div class="guide-topline">
+        <span class="guide-badge" id="guideBadge">Шаг 1 из 6</span>
+        <span class="guide-mini-title">Быстрый тур</span>
+      </div>
+
+      <div class="guide-icon" id="guideIcon">◆</div>
+      <h2 id="guideTitle">Добро пожаловать</h2>
+      <p id="guideText"></p>
+
+      <div class="guide-progress" id="guideProgress" aria-label="Прогресс руководства"></div>
+
+      <div class="guide-actions">
+        <button class="btn guide-skip" id="guideSkip" type="button">Закрыть</button>
+        <div class="guide-actions-right">
+          <button class="btn" id="guidePrev" type="button">Назад</button>
+          <button class="btn primary" id="guideNext" type="button">Далее</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
@@ -1297,6 +1964,9 @@
     let state = loadState() || clone(defaultState);
     let chart = null;
     let renderQueued = false;
+    let xlsxImportState = null;
+    let xlsxPreviewCharts = [];
+    let xlsxCandidateMap = new Map();
 
     const backgroundPlugin = {
       id:"canvasBackground",
@@ -1727,6 +2397,513 @@
       showToast("Данные применены");
     }
 
+
+    function xlsxIsEmpty(value){
+      return value===null || value===undefined || (typeof value==="string" && value.trim()==="");
+    }
+
+    function xlsxDisplayValue(value){
+      if(value instanceof Date && !Number.isNaN(value.getTime())){
+        return value.toLocaleDateString("ru-RU");
+      }
+      return value;
+    }
+
+    function xlsxRectangularize(matrix){
+      const rows=Array.isArray(matrix)?matrix:[];
+      const width=rows.reduce((max,row)=>Math.max(max,Array.isArray(row)?row.length:0),0);
+      return rows.map(row=>{
+        const copy=Array.isArray(row)?row.map(xlsxDisplayValue):[];
+        while(copy.length<width) copy.push(null);
+        return copy;
+      });
+    }
+
+    function xlsxTrimMatrix(matrix){
+      let data=xlsxRectangularize(matrix);
+      while(data.length && data[0].every(xlsxIsEmpty)) data.shift();
+      while(data.length && data[data.length-1].every(xlsxIsEmpty)) data.pop();
+      if(!data.length) return [];
+
+      let left=0;
+      let right=data[0].length-1;
+      while(left<=right && data.every(row=>xlsxIsEmpty(row[left]))) left++;
+      while(right>=left && data.every(row=>xlsxIsEmpty(row[right]))) right--;
+      return data.map(row=>row.slice(left,right+1));
+    }
+
+    function xlsxTranspose(matrix){
+      const data=xlsxRectangularize(matrix);
+      if(!data.length) return [];
+      return Array.from({length:data[0].length},(_,col)=>data.map(row=>row[col]));
+    }
+
+    function xlsxIsTotalLabel(value){
+      const text=String(value??"").trim().toLowerCase();
+      return /^(итого|всего|общий итог|год|за год|сумма|total|grand total|summary)(\s|$|:)/i.test(text);
+    }
+
+    function xlsxRemoveTotals(matrix){
+      let data=xlsxTrimMatrix(matrix);
+      if(!data.length) return data;
+      data=data.filter((row,index)=>index===0 || !xlsxIsTotalLabel(row[0]));
+      if(!data.length) return data;
+      const keepColumns=data[0].map((value,index)=>index===0 || !xlsxIsTotalLabel(value));
+      return data.map(row=>row.filter((_,index)=>keepColumns[index]));
+    }
+
+    function xlsxEncodeColumn(index){
+      let value=index+1;
+      let result="";
+      while(value>0){
+        const remainder=(value-1)%26;
+        result=String.fromCharCode(65+remainder)+result;
+        value=Math.floor((value-1)/26);
+      }
+      return result;
+    }
+
+    function xlsxRangeAddress(box){
+      return `${xlsxEncodeColumn(box.minCol)}${box.minRow+1}:${xlsxEncodeColumn(box.maxCol)}${box.maxRow+1}`;
+    }
+
+    function xlsxDetectRegions(rawMatrix){
+      const matrix=xlsxRectangularize(rawMatrix);
+      const rows=matrix.length;
+      const cols=rows?matrix[0].length:0;
+      const occupied=new Set();
+
+      for(let row=0;row<rows;row++){
+        for(let col=0;col<cols;col++){
+          if(!xlsxIsEmpty(matrix[row][col])) occupied.add(`${row}:${col}`);
+        }
+      }
+
+      const visited=new Set();
+      const regions=[];
+      const directions=[[1,0],[-1,0],[0,1],[0,-1]];
+
+      occupied.forEach(key=>{
+        if(visited.has(key)) return;
+        const queue=[key];
+        visited.add(key);
+        const cells=[];
+
+        while(queue.length){
+          const current=queue.shift();
+          const [row,col]=current.split(":").map(Number);
+          cells.push([row,col]);
+          directions.forEach(([dr,dc])=>{
+            const nextRow=row+dr;
+            const nextCol=col+dc;
+            const nextKey=`${nextRow}:${nextCol}`;
+            if(occupied.has(nextKey) && !visited.has(nextKey)){
+              visited.add(nextKey);
+              queue.push(nextKey);
+            }
+          });
+        }
+
+        const minRow=Math.min(...cells.map(cell=>cell[0]));
+        const maxRow=Math.max(...cells.map(cell=>cell[0]));
+        const minCol=Math.min(...cells.map(cell=>cell[1]));
+        const maxCol=Math.max(...cells.map(cell=>cell[1]));
+        const numericCount=cells.reduce((count,[row,col])=>count+(parseNumber(matrix[row][col])!==null?1:0),0);
+        const height=maxRow-minRow+1;
+        const width=maxCol-minCol+1;
+
+        if(height>=2 && width>=2 && numericCount>=2 && cells.length>=4){
+          const regionMatrix=[];
+          for(let row=minRow;row<=maxRow;row++){
+            regionMatrix.push(matrix[row].slice(minCol,maxCol+1));
+          }
+          regions.push({
+            box:{minRow,maxRow,minCol,maxCol},
+            matrix:xlsxTrimMatrix(regionMatrix),
+            numericCount,
+            cellCount:cells.length
+          });
+        }
+      });
+
+      if(!regions.length){
+        const fallback=xlsxTrimMatrix(matrix);
+        if(fallback.length>=2 && fallback[0]?.length>=2){
+          regions.push({
+            box:{minRow:0,maxRow:fallback.length-1,minCol:0,maxCol:fallback[0].length-1},
+            matrix:fallback,
+            numericCount:fallback.flat().filter(value=>parseNumber(value)!==null).length,
+            cellCount:fallback.flat().filter(value=>!xlsxIsEmpty(value)).length
+          });
+        }
+      }
+
+      return regions.sort((a,b)=>a.box.minRow-b.box.minRow || a.box.minCol-b.box.minCol);
+    }
+
+    function xlsxNearbyTitle(sheetMatrix,box){
+      for(let row=box.minRow-1;row>=Math.max(0,box.minRow-2);row--){
+        for(let col=box.minCol;col<=box.maxCol;col++){
+          const value=sheetMatrix[row]?.[col];
+          if(typeof value==="string" && value.trim()) return value.trim();
+        }
+      }
+      return "";
+    }
+
+    function xlsxModelFromMatrix(matrix){
+      const data=xlsxTrimMatrix(matrix);
+      if(data.length<2 || (data[0]?.length||0)<2) return null;
+
+      const width=Math.max(...data.map(row=>row.length));
+      const normalized=data.map(row=>{
+        const copy=[...row];
+        while(copy.length<width) copy.push(null);
+        return copy;
+      });
+
+      const numericColumns=[];
+      for(let col=1;col<width;col++){
+        const numericValues=normalized.slice(1).filter(row=>parseNumber(row[col])!==null).length;
+        if(numericValues>0) numericColumns.push(col);
+      }
+      if(!numericColumns.length) return null;
+
+      const headers=numericColumns.map((col,index)=>{
+        const value=normalized[0][col];
+        return xlsxIsEmpty(value)?`Ряд ${index+1}`:String(value);
+      });
+
+      const rows=[];
+      let numericCells=0;
+      normalized.slice(1).forEach((row,index)=>{
+        const values=numericColumns.map(col=>parseNumber(row[col]));
+        const validCount=values.filter(value=>value!==null).length;
+        if(!validCount) return;
+        numericCells+=validCount;
+        const label=xlsxIsEmpty(row[0])?`Категория ${index+1}`:String(xlsxDisplayValue(row[0]));
+        rows.push([label,...values]);
+      });
+
+      if(!rows.length) return null;
+      const categoryLabels=rows.map(row=>row[0]);
+      const timeMatches=categoryLabels.filter(xlsxLooksLikeTimeLabel).length;
+      const allValues=rows.flatMap(row=>row.slice(1)).filter(value=>value!==null);
+
+      return {
+        headers,
+        rows,
+        categories:rows.length,
+        series:headers.length,
+        completeness:numericCells/(rows.length*headers.length),
+        timeRatio:rows.length?timeMatches/rows.length:0,
+        maxValue:allValues.length?Math.max(...allValues.map(value=>Math.abs(value))):0
+      };
+    }
+
+    function xlsxLooksLikeTimeLabel(value){
+      const text=String(value??"").trim().toLowerCase();
+      return /^(январ|феврал|март|апрел|май$|мая$|июн|июл|август|сентябр|октябр|ноябр|декабр|квартал|q[1-4]|недел|week|20\d{2}|\d{1,2}[.\/-]\d{1,2})/i.test(text);
+    }
+
+    function xlsxScoreModel(model){
+      if(!model) return -Infinity;
+      let score=0;
+      score+=Math.min(model.categories,18);
+      score+=model.series<=6?18:model.series<=10?5:-(model.series-10)*3;
+      score+=model.categories>=model.series?10:-8;
+      score+=model.completeness*12;
+      score+=model.timeRatio*12;
+      if(model.categories>40) score-=8;
+      if(model.categories<2) score-=20;
+      return score;
+    }
+
+    function xlsxAnalyzeTable(table){
+      const excludeTotals=$("xlsxExcludeTotals").checked;
+      const base=excludeTotals?xlsxRemoveTotals(table.matrix):xlsxTrimMatrix(table.matrix);
+      const direct=xlsxModelFromMatrix(base);
+      const transposed=xlsxModelFromMatrix(xlsxTranspose(base));
+      const directScore=xlsxScoreModel(direct);
+      const transposeScore=xlsxScoreModel(transposed);
+      const recommendedOrientation=transposeScore>directScore+3?"transpose":"direct";
+      return {base,direct,transposed,directScore,transposeScore,recommendedOrientation};
+    }
+
+    function xlsxRecommendedChart(model){
+      if(!model) return "column";
+      if(model.timeRatio>=.45 || model.categories>=7) return "line";
+      return "column";
+    }
+
+    function xlsxChartLabel(type){
+      return type==="line"?"Линейный график":type==="area"?"График с областями":"Колонны";
+    }
+
+    function xlsxDestroyPreviews(){
+      xlsxPreviewCharts.forEach(preview=>{
+        try{preview.destroy();}catch{}
+      });
+      xlsxPreviewCharts=[];
+      xlsxCandidateMap.clear();
+    }
+
+    function xlsxBuildCandidates(table,analysis){
+      const recommendedModel=analysis.recommendedOrientation==="transpose"?analysis.transposed:analysis.direct;
+      const alternateModel=analysis.recommendedOrientation==="transpose"?analysis.direct:analysis.transposed;
+      const recommendedType=xlsxRecommendedChart(recommendedModel);
+      const secondaryType=recommendedType==="line"?"column":"line";
+      const recommendedOrientation=analysis.recommendedOrientation;
+      const alternateOrientation=recommendedOrientation==="transpose"?"direct":"transpose";
+      const candidates=[];
+
+      if(recommendedModel){
+        candidates.push({
+          orientation:recommendedOrientation,
+          type:recommendedType,
+          model:recommendedModel,
+          recommended:true,
+          title:recommendedOrientation==="transpose"?`Развернуть · ${xlsxChartLabel(recommendedType)}`:xlsxChartLabel(recommendedType),
+          subtitle:recommendedOrientation==="transpose"?"Строки и столбцы поменяны местами":"Таблица используется в исходном направлении"
+        });
+        candidates.push({
+          orientation:recommendedOrientation,
+          type:secondaryType,
+          model:recommendedModel,
+          recommended:false,
+          title:recommendedOrientation==="transpose"?`Развернуть · ${xlsxChartLabel(secondaryType)}`:xlsxChartLabel(secondaryType),
+          subtitle:recommendedOrientation==="transpose"?"Альтернативный вид после разворота":"Альтернативный вид тех же данных"
+        });
+      }
+
+      if(alternateModel){
+        const altType=xlsxRecommendedChart(alternateModel);
+        candidates.push({
+          orientation:alternateOrientation,
+          type:altType,
+          model:alternateModel,
+          recommended:false,
+          title:alternateOrientation==="transpose"?`Развернуть · ${xlsxChartLabel(altType)}`:`Как в файле · ${xlsxChartLabel(altType)}`,
+          subtitle:alternateOrientation==="direct"?"Без изменения направления таблицы":"Альтернативное направление данных"
+        });
+      }
+
+      return candidates.slice(0,3).map((candidate,index)=>({
+        ...candidate,
+        id:`xlsx-${table.id}-${index}`
+      }));
+    }
+
+    function xlsxRenderPreview(canvas,candidate){
+      const model=candidate.model;
+      const rowLimit=Math.min(model.rows.length,12);
+      const seriesLimit=Math.min(model.headers.length,5);
+      const rows=model.rows.slice(0,rowLimit);
+      const headers=model.headers.slice(0,seriesLimit);
+      const isLine=candidate.type==="line" || candidate.type==="area";
+      const ctx=canvas.getContext("2d");
+      const datasets=headers.map((header,index)=>({
+        type:isLine?"line":"bar",
+        label:header,
+        data:rows.map(row=>row[index+1]),
+        borderColor:palette[index%palette.length],
+        backgroundColor:isLine?hexToRgba(palette[index%palette.length],candidate.type==="area"?.18:.07):hexToRgba(palette[index%palette.length],.68),
+        fill:candidate.type==="area",
+        tension:.35,
+        borderWidth:isLine?2:1,
+        pointRadius:isLine?1.5:0,
+        borderRadius:isLine?0:4,
+        borderSkipped:false
+      }));
+
+      const preview=new Chart(ctx,{
+        type:isLine?"line":"bar",
+        data:{labels:rows.map(row=>row[0]),datasets},
+        options:{
+          responsive:true,
+          maintainAspectRatio:false,
+          animation:false,
+          interaction:{mode:"index",intersect:false},
+          layout:{padding:{top:5,right:4,bottom:0,left:0}},
+          plugins:{
+            legend:{
+              display:headers.length<=4,
+              position:"top",
+              labels:{usePointStyle:true,boxWidth:5,boxHeight:5,padding:6,font:{size:7,weight:"700"}}
+            },
+            tooltip:{enabled:false},
+            datalabels:{display:false}
+          },
+          scales:{
+            x:{grid:{display:false},border:{display:false},ticks:{font:{size:7},maxRotation:0,autoSkip:true,maxTicksLimit:8}},
+            y:{grid:{color:"rgba(113,128,150,.10)",drawTicks:false},border:{display:false},ticks:{font:{size:7},maxTicksLimit:5}}
+          }
+        }
+      });
+      xlsxPreviewCharts.push(preview);
+    }
+
+    function xlsxInferFormatting(table,candidate){
+      const text=String(table.title??"").toLowerCase();
+      const max=candidate.model.maxValue;
+      if(/%|процент/.test(text)) return {unit:"%",compact:false,decimals:1};
+      if(/руб|₽|продаж|выруч/.test(text)){
+        if(max>=1000000) return {unit:"млн ₽",compact:true,decimals:1};
+        if(max>=1000) return {unit:"тыс. ₽",compact:true,decimals:1};
+        return {unit:"₽",compact:false,decimals:0};
+      }
+      if(/акб|шт|колич|единиц/.test(text)) return {unit:"шт.",compact:false,decimals:0};
+      const hasFraction=candidate.model.rows.some(row=>row.slice(1).some(value=>value!==null && !Number.isInteger(value)));
+      return {unit:"",compact:false,decimals:hasFraction?1:0};
+    }
+
+    function xlsxApplyCandidate(candidateId){
+      const payload=xlsxCandidateMap.get(candidateId);
+      if(!payload) return;
+      const {table,candidate}=payload;
+      const formatting=xlsxInferFormatting(table,candidate);
+
+      state.type=candidate.type;
+      state.title=table.title || `${table.sheetName} — таблица`;
+      state.subtitle=`${table.sheetName} · ${table.range}${candidate.orientation==="transpose"?" · таблица развёрнута":""}`;
+      state.unit=formatting.unit;
+      state.compactNumbers=formatting.compact;
+      state.decimals=formatting.decimals;
+      state.series=candidate.model.headers.map((name,index)=>({
+        name:String(name),
+        color:palette[index%palette.length],
+        chartType:candidate.type==="line"||candidate.type==="area"?"line":"bar",
+        hidden:false
+      }));
+      state.rows=candidate.model.rows.map(row=>[row[0],...row.slice(1)]);
+      state.pieSource=0;
+
+      setControls();
+      renderSeries();
+      renderTable();
+      renderAll();
+      saveState();
+      switchDataTab("table");
+      document.querySelector(".editor-layout")?.scrollIntoView({behavior:"smooth",block:"start"});
+      showToast(candidate.orientation==="transpose"?"Таблица развёрнута и добавлена в график":"Таблица добавлена в график");
+    }
+
+    function xlsxRenderResults(){
+      xlsxDestroyPreviews();
+      const root=$("xlsxResults");
+      root.innerHTML="";
+      if(!xlsxImportState) return;
+
+      let totalTables=0;
+      xlsxImportState.sheets.forEach(sheet=>totalTables+=sheet.tables.length);
+      $("xlsxStatus").className="xlsx-status success";
+      $("xlsxStatus").textContent=`${xlsxImportState.fileName}: ${xlsxImportState.sheets.length} лист(а), найдено таблиц: ${totalTables}. Выберите подходящий вариант по превью.`;
+
+      xlsxImportState.sheets.forEach(sheet=>{
+        const sheetBox=document.createElement("section");
+        sheetBox.className="xlsx-sheet";
+        sheetBox.innerHTML=`<div class="xlsx-sheet-head"><strong>${escapeHtml(sheet.name)}</strong><span>${sheet.tables.length?`таблиц: ${sheet.tables.length}`:"таблицы не найдены"}</span></div>`;
+
+        if(!sheet.tables.length){
+          const empty=document.createElement("div");
+          empty.className="xlsx-empty-sheet";
+          empty.textContent="На листе не найдено связного диапазона с числовыми данными.";
+          sheetBox.appendChild(empty);
+        }
+
+        sheet.tables.forEach(table=>{
+          const analysis=xlsxAnalyzeTable(table);
+          const candidates=xlsxBuildCandidates(table,analysis);
+          if(!candidates.length) return;
+
+          const block=document.createElement("div");
+          block.className="xlsx-table-block";
+          const recommendation=analysis.recommendedOrientation==="transpose"?"горизонтальная — лучше развернуть":"вертикальная — можно использовать как есть";
+          block.innerHTML=`
+            <div class="xlsx-table-title-row">
+              <div>
+                <h4>${escapeHtml(table.title)}</h4>
+                <div class="xlsx-table-meta">
+                  <span class="xlsx-chip">${escapeHtml(table.range)}</span>
+                  <span class="xlsx-chip">${table.matrix.length} × ${table.matrix[0]?.length||0}</span>
+                  <span class="xlsx-chip recommended">${recommendation}</span>
+                </div>
+              </div>
+            </div>
+            <div class="xlsx-suggestion-grid"></div>`;
+
+          const grid=block.querySelector(".xlsx-suggestion-grid");
+          candidates.forEach(candidate=>{
+            xlsxCandidateMap.set(candidate.id,{table,candidate});
+            const card=document.createElement("article");
+            card.className=`xlsx-suggestion${candidate.recommended?" is-recommended":""}`;
+            card.innerHTML=`
+              <div class="xlsx-suggestion-head">
+                <strong>${candidate.recommended?"★ ":""}${escapeHtml(candidate.title)}</strong>
+                <small>${escapeHtml(candidate.subtitle)}</small>
+              </div>
+              <div class="xlsx-preview-wrap"><canvas></canvas></div>
+              <div class="xlsx-suggestion-foot">
+                <button class="xlsx-use-btn" type="button">Использовать</button>
+              </div>`;
+            card.querySelector(".xlsx-use-btn").addEventListener("click",()=>xlsxApplyCandidate(candidate.id));
+            grid.appendChild(card);
+            requestAnimationFrame(()=>xlsxRenderPreview(card.querySelector("canvas"),candidate));
+          });
+
+          sheetBox.appendChild(block);
+        });
+
+        root.appendChild(sheetBox);
+      });
+    }
+
+    async function xlsxReadFile(file){
+      if(!file) return;
+      if(typeof XLSX==="undefined"){
+        $("xlsxStatus").className="xlsx-status error";
+        $("xlsxStatus").textContent="Не удалось загрузить модуль чтения Excel. Проверьте подключение к интернету и откройте файл ещё раз.";
+        return;
+      }
+
+      $("xlsxStatus").className="xlsx-status loading";
+      $("xlsxStatus").textContent=`Читаю ${file.name}…`;
+      $("xlsxResults").innerHTML="";
+      xlsxDestroyPreviews();
+
+      try{
+        const buffer=await file.arrayBuffer();
+        const workbook=XLSX.read(buffer,{type:"array",cellDates:true,cellFormula:true,cellNF:true});
+        const sheets=workbook.SheetNames.map((sheetName,sheetIndex)=>{
+          const worksheet=workbook.Sheets[sheetName];
+          const matrix=XLSX.utils.sheet_to_json(worksheet,{header:1,raw:true,defval:null,blankrows:true});
+          const normalized=xlsxRectangularize(matrix);
+          const regions=xlsxDetectRegions(normalized);
+          const tables=regions.map((region,index)=>{
+            const firstCell=region.matrix[0]?.[0];
+            const nearby=xlsxNearbyTitle(normalized,region.box);
+            const title=(typeof firstCell==="string" && firstCell.trim())?firstCell.trim():(nearby || `${sheetName} — таблица ${index+1}`);
+            return {
+              id:`s${sheetIndex}-t${index}`,
+              sheetName,
+              range:xlsxRangeAddress(region.box),
+              title,
+              matrix:region.matrix
+            };
+          });
+          return {name:sheetName,tables};
+        });
+
+        xlsxImportState={fileName:file.name,sheets};
+        xlsxRenderResults();
+      }catch(error){
+        console.error(error);
+        xlsxImportState=null;
+        $("xlsxStatus").className="xlsx-status error";
+        $("xlsxStatus").textContent="Не удалось прочитать файл. Убедитесь, что это корректный XLSX/XLS/XLSM и он не защищён паролем.";
+      }
+    }
+
     function createGradient(ctx,color){
       const gradient=ctx.createLinearGradient(0,0,0,560);
       gradient.addColorStop(0,hexToRgba(color,.3));
@@ -1959,6 +3136,7 @@
       });
 
       $("dataTabTable").classList.toggle("active",name==="table");
+      $("dataTabXlsx").classList.toggle("active",name==="xlsx");
       $("dataTabPaste").classList.toggle("active",name==="paste");
       $("dataTabSeries").classList.toggle("active",name==="series");
     }
@@ -2082,7 +3260,356 @@
       saveState();
     }
 
+
+    const guideSteps = [
+      {
+        target:".chart-type-grid",
+        icon:"▥",
+        title:"Выберите подходящий график",
+        text:"В верхнем блоке находятся основные типы диаграмм. Можно переключаться между колоннами, линиями, областями, круговыми и комбинированными графиками — введённые данные при этом сохраняются."
+      },
+      {
+        target:".step-card .tabs",
+        icon:"▦",
+        title:"Добавьте данные удобным способом",
+        text:"Во вкладке «Таблица» данные редактируются вручную. «Вставка из Excel» принимает скопированный диапазон, а вкладка «Ряды» позволяет менять названия, цвета и видимость показателей."
+      },
+      {
+        target:"#xlsxDropzone",
+        icon:"X",
+        title:"Загрузите книгу Excel",
+        text:"Перетащите сюда XLSX-файл или нажмите «Выбрать файл». Программа прочитает все листы, найдёт отдельные таблицы и подготовит варианты визуализации."
+      },
+      {
+        target:"#guideFakeXlsxExample, #xlsxResults .xlsx-sheet",
+        fallback:"#xlsxResults",
+        icon:"◇",
+        title:"Сравните варианты по превью",
+        text:"Для каждой найденной таблицы появятся готовые варианты. Если исходная таблица расположена горизонтально, программа предложит развернуть её, чтобы график оставался читаемым."
+      },
+      {
+        target:".editor-column .step-card:nth-child(2)",
+        icon:"✦",
+        title:"Настройте оформление",
+        text:"Здесь можно изменить заголовок, единицы измерения, легенду, подписи значений, сетку, фон и размер итогового PNG."
+      },
+      {
+        target:".preview-card",
+        icon:"↓",
+        title:"Проверьте и сохраните результат",
+        text:"Справа находится живой предпросмотр. После проверки нажмите «Скачать PNG». Проект также можно сохранить в JSON, чтобы позже продолжить редактирование."
+      }
+    ];
+
+    let guideIndex=0;
+    let guideOpen=false;
+    let guidePreviousDataTab="table";
+    let guideDemoActive=false;
+    let guideSavedXlsxStatus=null;
+
+
+    function guideCurrentDataTab(){
+      return document.querySelector("[data-data-tab].active")?.dataset.dataTab || "table";
+    }
+
+    function guideDemoSvg(kind){
+      if(kind==="bars"){
+        return `
+          <svg class="guide-demo-preview" viewBox="0 0 220 118" aria-hidden="true">
+            <line class="grid" x1="28" y1="30" x2="208" y2="30"/>
+            <line class="grid" x1="28" y1="58" x2="208" y2="58"/>
+            <line class="grid" x1="28" y1="86" x2="208" y2="86"/>
+            <line class="axis" x1="28" y1="103" x2="208" y2="103"/>
+            ${Array.from({length:10},(_,i)=>{
+              const x=35+i*17;
+              const a=28+(i%4)*8;
+              const b=20+((i+2)%5)*9;
+              return `<rect x="${x}" y="${103-a}" width="5" height="${a}" rx="2" fill="#635bff" opacity=".78"/>
+                      <rect x="${x+6}" y="${103-b}" width="5" height="${b}" rx="2" fill="#ff7f50" opacity=".8"/>`;
+            }).join("")}
+            <text x="30" y="114">Январь</text>
+            <text x="174" y="114">Октябрь</text>
+          </svg>`;
+      }
+
+      if(kind==="transpose"){
+        return `
+          <svg class="guide-demo-preview" viewBox="0 0 220 118" aria-hidden="true">
+            <line class="grid" x1="34" y1="25" x2="208" y2="25"/>
+            <line class="grid" x1="34" y1="52" x2="208" y2="52"/>
+            <line class="grid" x1="34" y1="79" x2="208" y2="79"/>
+            <line class="axis" x1="34" y1="100" x2="208" y2="100"/>
+            <polyline class="line-a" points="45,32 113,84 188,78"/>
+            <polyline class="line-b" points="45,62 113,52 188,66"/>
+            <polyline class="line-c" points="45,53 113,58 188,45"/>
+            <circle class="dot-a" cx="45" cy="32" r="3"/><circle class="dot-a" cx="113" cy="84" r="3"/><circle class="dot-a" cx="188" cy="78" r="3"/>
+            <circle class="dot-b" cx="45" cy="62" r="3"/><circle class="dot-b" cx="113" cy="52" r="3"/><circle class="dot-b" cx="188" cy="66" r="3"/>
+            <circle class="dot-c" cx="45" cy="53" r="3"/><circle class="dot-c" cx="113" cy="58" r="3"/><circle class="dot-c" cx="188" cy="45" r="3"/>
+            <text x="37" y="113">2024</text><text x="104" y="113">2025</text><text x="179" y="113">2026</text>
+          </svg>`;
+      }
+
+      return `
+        <svg class="guide-demo-preview" viewBox="0 0 220 118" aria-hidden="true">
+          <line class="grid" x1="28" y1="30" x2="208" y2="30"/>
+          <line class="grid" x1="28" y1="58" x2="208" y2="58"/>
+          <line class="grid" x1="28" y1="86" x2="208" y2="86"/>
+          <line class="axis" x1="28" y1="103" x2="208" y2="103"/>
+          <polyline class="line-a" points="32,42 50,76 68,61 86,80 104,55 122,67 140,74 158,64 176,83 195,35"/>
+          <polyline class="line-b" points="32,77 50,73 68,66 86,71 104,60 122,55 140,62 158,49 176,58 195,42"/>
+          <polyline class="line-c" points="32,68 50,62 68,55 86,58 104,51 122,47 140,50 158,45 176,49 195,40"/>
+          ${[[32,42],[50,76],[68,61],[86,80],[104,55],[122,67],[140,74],[158,64],[176,83],[195,35]].map(([x,y])=>`<circle class="dot-a" cx="${x}" cy="${y}" r="2.5"/>`).join("")}
+          <text x="30" y="114">Январь</text>
+          <text x="174" y="114">Октябрь</text>
+        </svg>`;
+    }
+
+    function guideBuildFakeXlsxExample(){
+      if(xlsxImportState || $("xlsxResults").children.length) return;
+
+      guideDemoActive=true;
+      guideSavedXlsxStatus={
+        className:$("xlsxStatus").className,
+        text:$("xlsxStatus").textContent
+      };
+
+      $("xlsxStatus").className="xlsx-status success";
+      $("xlsxStatus").textContent="Демонстрационный пример: программа нашла 1 лист и подготовила 3 варианта графика.";
+
+      $("xlsxResults").innerHTML=`
+        <section class="xlsx-sheet guide-xlsx-demo" id="guideFakeXlsxExample">
+          <div class="xlsx-sheet-head">
+            <strong>Лист1</strong>
+            <span>таблиц: 1</span>
+          </div>
+
+          <div class="xlsx-table-block">
+            <div class="xlsx-table-title-row">
+              <div>
+                <h4>Активность по каналам, 2024–2026 гг.</h4>
+                <div class="xlsx-table-meta">
+                  <span class="xlsx-chip">A1:D10</span>
+                  <span class="xlsx-chip">10 × 4</span>
+                  <span class="xlsx-chip recommended">вертикальная — можно использовать как есть</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="xlsx-suggestion-grid">
+              <article class="xlsx-suggestion is-recommended">
+                <div class="xlsx-suggestion-head">
+                  <strong>★ Линейный график</strong>
+                  <small>Таблица используется в исходном направлении</small>
+                </div>
+                <div class="xlsx-preview-wrap">${guideDemoSvg("line")}</div>
+                <div class="xlsx-suggestion-foot">
+                  <button class="xlsx-use-btn" type="button" tabindex="-1">Использовать</button>
+                </div>
+              </article>
+
+              <article class="xlsx-suggestion">
+                <div class="xlsx-suggestion-head">
+                  <strong>Колонны</strong>
+                  <small>Альтернативный вид тех же данных</small>
+                </div>
+                <div class="xlsx-preview-wrap">${guideDemoSvg("bars")}</div>
+                <div class="xlsx-suggestion-foot">
+                  <button class="xlsx-use-btn" type="button" tabindex="-1">Использовать</button>
+                </div>
+              </article>
+
+              <article class="xlsx-suggestion">
+                <div class="xlsx-suggestion-head">
+                  <strong>Развернуть · Линейный график</strong>
+                  <small>Альтернативное направление данных</small>
+                </div>
+                <div class="xlsx-preview-wrap">${guideDemoSvg("transpose")}</div>
+                <div class="xlsx-suggestion-foot">
+                  <button class="xlsx-use-btn" type="button" tabindex="-1">Использовать</button>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>`;
+    }
+
+    function guideCleanupFakeXlsxExample(restoreTab=true){
+      if(guideDemoActive){
+        $("xlsxResults").innerHTML="";
+        if(guideSavedXlsxStatus){
+          $("xlsxStatus").className=guideSavedXlsxStatus.className;
+          $("xlsxStatus").textContent=guideSavedXlsxStatus.text;
+        }
+        guideDemoActive=false;
+        guideSavedXlsxStatus=null;
+      }
+
+      if(restoreTab && guidePreviousDataTab && guideCurrentDataTab()==="xlsx"){
+        switchDataTab(guidePreviousDataTab);
+      }
+    }
+
+    function guidePrepareStep(){
+      const xlsxStep=guideIndex===2 || guideIndex===3;
+
+      if(xlsxStep){
+        switchDataTab("xlsx");
+        guideBuildFakeXlsxExample();
+      }else if(guideDemoActive || (guideCurrentDataTab()==="xlsx" && guidePreviousDataTab!=="xlsx")){
+        guideCleanupFakeXlsxExample(true);
+      }
+    }
+
+    function guideTargetForStep(step){
+      const primary=document.querySelector(step.target);
+      if(primary && primary.getBoundingClientRect().width>0 && primary.getBoundingClientRect().height>0){
+        return primary;
+      }
+      return step.fallback ? document.querySelector(step.fallback) : null;
+    }
+
+    function guideRenderProgress(){
+      const progress=$("guideProgress");
+      progress.innerHTML="";
+      guideSteps.forEach((_,index)=>{
+        const dot=document.createElement("button");
+        dot.type="button";
+        dot.className=`guide-dot${index===guideIndex?" active":""}`;
+        dot.setAttribute("aria-label",`Перейти к шагу ${index+1}`);
+        dot.addEventListener("click",()=>{
+          guideIndex=index;
+          guideShowStep();
+        });
+        progress.appendChild(dot);
+      });
+    }
+
+    function guidePosition(target){
+      const highlight=$("guideHighlight");
+      const popover=$("guidePopover");
+      const margin=12;
+      const rect=target?.getBoundingClientRect();
+
+      if(!rect){
+        highlight.style.display="none";
+        popover.style.left=`${Math.max(14,(window.innerWidth-popover.offsetWidth)/2)}px`;
+        popover.style.top=`${Math.max(14,(window.innerHeight-popover.offsetHeight)/2)}px`;
+        return;
+      }
+
+      highlight.style.display="block";
+      const pad=7;
+      highlight.style.left=`${Math.max(4,rect.left-pad)}px`;
+      highlight.style.top=`${Math.max(4,rect.top-pad)}px`;
+      highlight.style.width=`${Math.min(window.innerWidth-8,rect.width+pad*2)}px`;
+      highlight.style.height=`${Math.min(window.innerHeight-8,rect.height+pad*2)}px`;
+
+      if(window.innerWidth<=720) return;
+
+      const popWidth=popover.offsetWidth;
+      const popHeight=popover.offsetHeight;
+      let left=rect.right+margin;
+      let top=rect.top;
+
+      if(left+popWidth>window.innerWidth-margin){
+        left=rect.left-popWidth-margin;
+      }
+
+      if(left<margin){
+        left=Math.min(
+          window.innerWidth-popWidth-margin,
+          Math.max(margin,rect.left+(rect.width-popWidth)/2)
+        );
+        top=rect.bottom+margin;
+      }
+
+      if(top+popHeight>window.innerHeight-margin){
+        top=Math.max(margin,window.innerHeight-popHeight-margin);
+      }
+
+      popover.style.left=`${Math.max(margin,left)}px`;
+      popover.style.top=`${Math.max(margin,top)}px`;
+    }
+
+    function guideShowStep(){
+      if(!guideOpen) return;
+      guidePrepareStep();
+      const step=guideSteps[guideIndex];
+      const target=guideTargetForStep(step);
+
+      $("guideBadge").textContent=`Шаг ${guideIndex+1} из ${guideSteps.length}`;
+      $("guideIcon").textContent=step.icon;
+      $("guideTitle").textContent=step.title;
+      $("guideText").textContent=step.text;
+      $("guidePrev").style.visibility=guideIndex===0?"hidden":"visible";
+      $("guideNext").textContent=guideIndex===guideSteps.length-1?"Готово":"Далее";
+
+      guideRenderProgress();
+
+      if(target){
+        target.scrollIntoView({behavior:"smooth",block:"center",inline:"nearest"});
+      }
+
+      setTimeout(()=>guidePosition(target),280);
+    }
+
+    function guideStart(){
+      guideOpen=true;
+      guideIndex=0;
+      guidePreviousDataTab=guideCurrentDataTab();
+      $("guideLayer").classList.add("open");
+      $("guideLayer").setAttribute("aria-hidden","false");
+      document.body.classList.add("guide-active");
+      guideShowStep();
+    }
+
+    function guideClose(){
+      guideCleanupFakeXlsxExample(true);
+      guideOpen=false;
+      $("guideLayer").classList.remove("open");
+      $("guideLayer").setAttribute("aria-hidden","true");
+      document.body.classList.remove("guide-active");
+    }
+
+    function guideNext(){
+      if(guideIndex>=guideSteps.length-1){
+        guideClose();
+        return;
+      }
+      guideIndex++;
+      guideShowStep();
+    }
+
+    function guidePrev(){
+      if(guideIndex<=0) return;
+      guideIndex--;
+      guideShowStep();
+    }
+
+
     function bind(){
+      $("openGuide").addEventListener("click",guideStart);
+      $("guideClose").addEventListener("click",guideClose);
+      $("guideSkip").addEventListener("click",guideClose);
+      $("guideDimmer").addEventListener("click",guideClose);
+      $("guideNext").addEventListener("click",guideNext);
+      $("guidePrev").addEventListener("click",guidePrev);
+
+      window.addEventListener("resize",()=>{
+        if(guideOpen) guidePosition(guideTargetForStep(guideSteps[guideIndex]));
+      });
+
+      window.addEventListener("scroll",()=>{
+        if(guideOpen) guidePosition(guideTargetForStep(guideSteps[guideIndex]));
+      },true);
+
+      document.addEventListener("keydown",event=>{
+        if(!guideOpen) return;
+        if(event.key==="Escape") guideClose();
+        if(event.key==="ArrowRight") guideNext();
+        if(event.key==="ArrowLeft") guidePrev();
+      });
+
       document.querySelectorAll(".chart-type").forEach(button=>{
         button.addEventListener("click",()=>{
           state.type=button.dataset.type;
@@ -2124,6 +3651,33 @@
       $("csvInput").addEventListener("change",event=>{
         if(event.target.files[0]) importCsv(event.target.files[0]);
         event.target.value="";
+      });
+
+      $("xlsxInput").addEventListener("change",event=>{
+        if(event.target.files[0]){
+          switchDataTab("xlsx");
+          xlsxReadFile(event.target.files[0]);
+        }
+        event.target.value="";
+      });
+
+      const xlsxDropzone=$("xlsxDropzone");
+      ["dragenter","dragover"].forEach(eventName=>xlsxDropzone.addEventListener(eventName,event=>{
+        event.preventDefault();
+        event.stopPropagation();
+        xlsxDropzone.classList.add("dragover");
+      }));
+      ["dragleave","drop"].forEach(eventName=>xlsxDropzone.addEventListener(eventName,event=>{
+        event.preventDefault();
+        event.stopPropagation();
+        xlsxDropzone.classList.remove("dragover");
+      }));
+      xlsxDropzone.addEventListener("drop",event=>{
+        const file=event.dataTransfer?.files?.[0];
+        if(file) xlsxReadFile(file);
+      });
+      $("xlsxExcludeTotals").addEventListener("change",()=>{
+        if(xlsxImportState) xlsxRenderResults();
       });
 
       $("newProject").addEventListener("click",resetProject);
