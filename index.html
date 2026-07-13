@@ -8,7 +8,213 @@
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script>
+/* Встроенный офлайн-модуль чтения XLSX/XLSM. Не требует подключения к CDN. */
+async function xlsxOfflineReadWorkbook(arrayBuffer){
+  const archive = await xlsxOfflineOpenZip(arrayBuffer);
+  const workbookDoc = await archive.xml("xl/workbook.xml");
+  const relsDoc = await archive.xml("xl/_rels/workbook.xml.rels", true);
+  const relationships = new Map();
+  if(relsDoc){
+    xlsxOfflineElements(relsDoc,"Relationship").forEach(rel=>{
+      relationships.set(rel.getAttribute("Id"), rel.getAttribute("Target") || "");
+    });
+  }
+
+  const sharedPath = xlsxOfflineFindRelationshipPath(relsDoc,"sharedStrings") || (archive.has("xl/sharedStrings.xml") ? "xl/sharedStrings.xml" : null);
+  const stylesPath = xlsxOfflineFindRelationshipPath(relsDoc,"styles") || (archive.has("xl/styles.xml") ? "xl/styles.xml" : null);
+  const sharedStrings = sharedPath ? await xlsxOfflineReadSharedStrings(archive,sharedPath) : [];
+  const dateStyles = stylesPath ? await xlsxOfflineReadDateStyles(archive,stylesPath) : new Set();
+  const workbookPr = xlsxOfflineElements(workbookDoc,"workbookPr")[0];
+  const date1904 = workbookPr && /^(1|true)$/i.test(workbookPr.getAttribute("date1904") || "");
+
+  const result = [];
+  const sheets = xlsxOfflineElements(workbookDoc,"sheet");
+  for(let index=0; index<sheets.length; index++){
+    const sheet = sheets[index];
+    const name = sheet.getAttribute("name") || `Лист${index+1}`;
+    const relId = sheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id") || sheet.getAttribute("r:id");
+    let target = relationships.get(relId) || `worksheets/sheet${index+1}.xml`;
+    const path = xlsxOfflineResolvePath("xl/workbook.xml",target);
+    if(!archive.has(path)) continue;
+    const matrix = await xlsxOfflineReadSheet(archive,path,sharedStrings,dateStyles,date1904);
+    result.push({name,matrix});
+  }
+  return result;
+}
+
+async function xlsxOfflineOpenZip(arrayBuffer){
+  const bytes = new Uint8Array(arrayBuffer);
+  const view = new DataView(arrayBuffer);
+  let eocd = -1;
+  const min = Math.max(0,bytes.length-0xFFFF-22);
+  for(let pos=bytes.length-22; pos>=min; pos--){
+    if(view.getUint32(pos,true)===0x06054b50){ eocd=pos; break; }
+  }
+  if(eocd<0) throw new Error("Не найден ZIP-контейнер XLSX");
+  const count = view.getUint16(eocd+10,true);
+  const centralOffset = view.getUint32(eocd+16,true);
+  const entries = new Map();
+  const decoder = new TextDecoder("utf-8");
+  let pos = centralOffset;
+  for(let i=0;i<count;i++){
+    if(view.getUint32(pos,true)!==0x02014b50) throw new Error("Повреждён каталог XLSX");
+    const flags=view.getUint16(pos+8,true);
+    const compression=view.getUint16(pos+10,true);
+    const compressedSize=view.getUint32(pos+20,true);
+    const uncompressedSize=view.getUint32(pos+24,true);
+    const nameLength=view.getUint16(pos+28,true);
+    const extraLength=view.getUint16(pos+30,true);
+    const commentLength=view.getUint16(pos+32,true);
+    const localOffset=view.getUint32(pos+42,true);
+    const nameBytes=bytes.slice(pos+46,pos+46+nameLength);
+    const name=decoder.decode(nameBytes).replace(/\\/g,"/");
+    entries.set(name,{name,flags,compression,compressedSize,uncompressedSize,localOffset});
+    pos += 46+nameLength+extraLength+commentLength;
+  }
+
+  const cache = new Map();
+  async function read(name){
+    const normalized=String(name).replace(/^\//,"");
+    if(cache.has(normalized)) return cache.get(normalized);
+    const entry=entries.get(normalized);
+    if(!entry) throw new Error(`В XLSX отсутствует ${normalized}`);
+    const local=entry.localOffset;
+    if(view.getUint32(local,true)!==0x04034b50) throw new Error("Повреждён XLSX-файл");
+    const nameLength=view.getUint16(local+26,true);
+    const extraLength=view.getUint16(local+28,true);
+    const start=local+30+nameLength+extraLength;
+    const compressed=bytes.slice(start,start+entry.compressedSize);
+    let output;
+    if(entry.compression===0){
+      output=compressed;
+    }else if(entry.compression===8){
+      if(typeof DecompressionStream==="undefined") throw new Error("Браузер не поддерживает встроенное распаковывание XLSX");
+      const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      output=new Uint8Array(await new Response(stream).arrayBuffer());
+    }else{
+      throw new Error(`Неподдерживаемый способ сжатия XLSX: ${entry.compression}`);
+    }
+    cache.set(normalized,output);
+    return output;
+  }
+
+  return {
+    has:name=>entries.has(String(name).replace(/^\//,"")),
+    read,
+    async text(name){ return new TextDecoder("utf-8").decode(await read(name)); },
+    async xml(name,optional=false){
+      if(optional && !entries.has(String(name).replace(/^\//,""))) return null;
+      const text=await this.text(name);
+      const doc=new DOMParser().parseFromString(text,"application/xml");
+      if(doc.getElementsByTagName("parsererror").length) throw new Error(`Не удалось разобрать ${name}`);
+      return doc;
+    }
+  };
+}
+
+function xlsxOfflineElements(doc,name){
+  return Array.from(doc.getElementsByTagNameNS("*",name));
+}
+
+function xlsxOfflineResolvePath(baseFile,target){
+  if(!target) return "";
+  if(target.startsWith("/")) return target.slice(1);
+  const parts=baseFile.split("/");
+  parts.pop();
+  for(const part of target.split("/")){
+    if(!part || part===".") continue;
+    if(part==="..") parts.pop(); else parts.push(part);
+  }
+  return parts.join("/");
+}
+
+function xlsxOfflineFindRelationshipPath(relsDoc,fragment){
+  if(!relsDoc) return null;
+  const rel=xlsxOfflineElements(relsDoc,"Relationship").find(item=>(item.getAttribute("Type")||"").includes(fragment));
+  return rel ? xlsxOfflineResolvePath("xl/workbook.xml",rel.getAttribute("Target")||"") : null;
+}
+
+async function xlsxOfflineReadSharedStrings(archive,path){
+  const doc=await archive.xml(path);
+  return xlsxOfflineElements(doc,"si").map(si=>{
+    const texts=xlsxOfflineElements(si,"t");
+    return texts.map(t=>t.textContent||"").join("");
+  });
+}
+
+async function xlsxOfflineReadDateStyles(archive,path){
+  const doc=await archive.xml(path);
+  const formats=new Map();
+  xlsxOfflineElements(doc,"numFmt").forEach(item=>{
+    formats.set(Number(item.getAttribute("numFmtId")),item.getAttribute("formatCode")||"");
+  });
+  const builtins=new Set([14,15,16,17,18,19,20,21,22,27,28,29,30,31,32,33,34,35,36,45,46,47,50,51,52,53,54,55,56,57,58]);
+  const styles=new Set();
+  const cellXfs=xlsxOfflineElements(doc,"cellXfs")[0];
+  if(!cellXfs) return styles;
+  Array.from(cellXfs.children).filter(node=>node.localName==="xf").forEach((xf,index)=>{
+    const id=Number(xf.getAttribute("numFmtId")||0);
+    const code=formats.get(id)||"";
+    const clean=code.replace(/"[^"]*"/g,"").replace(/\\./g,"").replace(/\[[^\]]*\]/g,"");
+    if(builtins.has(id) || /[ymdhis]/i.test(clean)) styles.add(index);
+  });
+  return styles;
+}
+
+function xlsxOfflineColumnIndex(ref){
+  const match=/^([A-Z]+)(\d+)$/i.exec(ref||"");
+  if(!match) return null;
+  let col=0;
+  for(const ch of match[1].toUpperCase()) col=col*26+ch.charCodeAt(0)-64;
+  return {row:Number(match[2])-1,col:col-1};
+}
+
+function xlsxOfflineExcelDate(serial,date1904){
+  const epoch=date1904 ? Date.UTC(1904,0,1) : Date.UTC(1899,11,30);
+  return new Date(epoch+Number(serial)*86400000);
+}
+
+async function xlsxOfflineReadSheet(archive,path,sharedStrings,dateStyles,date1904){
+  const doc=await archive.xml(path);
+  const cells=xlsxOfflineElements(doc,"c");
+  const values=[];
+  let maxRow=-1,maxCol=-1;
+  for(const cell of cells){
+    const pos=xlsxOfflineColumnIndex(cell.getAttribute("r"));
+    if(!pos) continue;
+    maxRow=Math.max(maxRow,pos.row); maxCol=Math.max(maxCol,pos.col);
+    const type=cell.getAttribute("t")||"n";
+    const style=Number(cell.getAttribute("s")||0);
+    const valueNode=xlsxOfflineElements(cell,"v")[0];
+    let value=null;
+    if(type==="inlineStr"){
+      const inline=xlsxOfflineElements(cell,"is")[0];
+      value=inline ? xlsxOfflineElements(inline,"t").map(t=>t.textContent||"").join("") : "";
+    }else if(type==="s"){
+      const index=valueNode ? Number(valueNode.textContent) : -1;
+      value=sharedStrings[index] ?? "";
+    }else if(type==="b"){
+      value=valueNode?.textContent==="1";
+    }else if(type==="d"){
+      const parsed=new Date(valueNode?.textContent||"");
+      value=Number.isNaN(parsed.getTime()) ? (valueNode?.textContent||null) : parsed;
+    }else if(type==="str" || type==="e"){
+      value=valueNode?.textContent ?? null;
+    }else if(valueNode){
+      const number=Number(valueNode.textContent);
+      if(Number.isFinite(number)) value=dateStyles.has(style)?xlsxOfflineExcelDate(number,date1904):number;
+      else value=valueNode.textContent;
+    }
+    values.push({row:pos.row,col:pos.col,value});
+  }
+  if(maxRow<0 || maxCol<0) return [];
+  const matrix=Array.from({length:maxRow+1},()=>Array(maxCol+1).fill(null));
+  values.forEach(item=>{ matrix[item.row][item.col]=item.value; });
+  return matrix;
+}
+
+</script>
 
   <style>
     :root{
@@ -1732,13 +1938,13 @@
             </div>
 
             <div class="tab-panel" id="dataTabXlsx">
-              <input class="file-input" id="xlsxInput" type="file" accept=".xlsx,.xls,.xlsm,.xlsb,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" />
+              <input class="file-input" id="xlsxInput" type="file" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" />
 
               <label class="xlsx-dropzone" id="xlsxDropzone" for="xlsxInput">
                 <span class="xlsx-drop-icon">X</span>
                 <span class="xlsx-drop-copy">
                   <strong>Загрузите Excel-файл</strong>
-                  <small>Программа прочитает все листы, найдёт таблицы и покажет варианты графиков.</small>
+                  <small>Программа локально прочитает все листы, найдёт таблицы и покажет варианты графиков.</small>
                 </span>
                 <span class="xlsx-drop-action">Выбрать файл</span>
               </label>
@@ -2860,24 +3066,25 @@
 
     async function xlsxReadFile(file){
       if(!file) return;
-      if(typeof XLSX==="undefined"){
+
+      const lowerName=String(file.name||"").toLowerCase();
+      if(!lowerName.endsWith(".xlsx") && !lowerName.endsWith(".xlsm")){
         $("xlsxStatus").className="xlsx-status error";
-        $("xlsxStatus").textContent="Не удалось загрузить модуль чтения Excel. Проверьте подключение к интернету и откройте файл ещё раз.";
+        $("xlsxStatus").textContent="Эта офлайн-версия читает файлы XLSX и XLSM. Старый формат XLS лучше предварительно сохранить в Excel как XLSX.";
         return;
       }
 
       $("xlsxStatus").className="xlsx-status loading";
-      $("xlsxStatus").textContent=`Читаю ${file.name}…`;
+      $("xlsxStatus").textContent=`Читаю ${file.name} локально, без отправки в интернет…`;
       $("xlsxResults").innerHTML="";
       xlsxDestroyPreviews();
 
       try{
         const buffer=await file.arrayBuffer();
-        const workbook=XLSX.read(buffer,{type:"array",cellDates:true,cellFormula:true,cellNF:true});
-        const sheets=workbook.SheetNames.map((sheetName,sheetIndex)=>{
-          const worksheet=workbook.Sheets[sheetName];
-          const matrix=XLSX.utils.sheet_to_json(worksheet,{header:1,raw:true,defval:null,blankrows:true});
-          const normalized=xlsxRectangularize(matrix);
+        const workbookSheets=await xlsxOfflineReadWorkbook(buffer);
+        const sheets=workbookSheets.map((workbookSheet,sheetIndex)=>{
+          const sheetName=workbookSheet.name;
+          const normalized=xlsxRectangularize(workbookSheet.matrix);
           const regions=xlsxDetectRegions(normalized);
           const tables=regions.map((region,index)=>{
             const firstCell=region.matrix[0]?.[0];
@@ -2900,7 +3107,8 @@
         console.error(error);
         xlsxImportState=null;
         $("xlsxStatus").className="xlsx-status error";
-        $("xlsxStatus").textContent="Не удалось прочитать файл. Убедитесь, что это корректный XLSX/XLS/XLSM и он не защищён паролем.";
+        const detail=error && error.message ? ` Причина: ${error.message}` : "";
+        $("xlsxStatus").textContent=`Не удалось прочитать файл. Убедитесь, что это корректный XLSX/XLSM и он не защищён паролем.${detail}`;
       }
     }
 
